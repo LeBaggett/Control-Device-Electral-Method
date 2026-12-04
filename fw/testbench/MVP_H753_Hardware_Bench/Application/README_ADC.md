@@ -1,5 +1,7 @@
 # Aquisição ADC + DMA — primeiro passo do MVP
 
+> Na versão 0.4.0, os offsets 58…63 antes reservados passam a atender à fonte 2. Os endereços ADC 47…57 não mudam. Veja [README_SOURCE2.md](README_SOURCE2.md).
+
 Implementação de bancada, versão 0.3.0-adc-dma. Compilação e testes de software não substituem validação elétrica. Nenhum teste físico foi realizado nesta entrega. A entrada ainda não está conectada ao circuito Vf.
 
 ## Arquivos e responsabilidades

@@ -18,4 +18,8 @@ Consulte ../INTEGRACAO_N1040I.md. Nenhum driver de potência é incluído.
 
 ## ADC + DMA
 
-`adc_service.c/.h` integra ADC1, TIM6 e DMA circular; `adc_stats.c/.h` calcula estat�sticas e tens�o nominal por bloco. Detalhes, limites e mapa da IHM em [README_ADC.md](README_ADC.md).
+`adc_service.c/.h` integra ADC1, TIM6 e DMA circular; `adc_stats.c/.h` calcula estatísticas e tensão nominal por bloco. Detalhes, limites e mapa da IHM em [README_ADC.md](README_ADC.md).
+
+## Fonte 2 DAC
+
+`source2.c/.h` implementa política manual e escala; `source2_port.c/.h` contém acesso HAL DAC, bloqueado por padrão. Ver [README_SOURCE2.md](README_SOURCE2.md).

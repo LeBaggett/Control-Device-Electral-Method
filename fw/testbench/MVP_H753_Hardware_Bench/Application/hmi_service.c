@@ -6,6 +6,7 @@
 #include "bench_diag.h"
 #include "n1040.h"
 #include "adc_service.h"
+#include "source2.h"
 #include <stdio.h>
 #include <string.h>
 volatile hmi_debug_t g_hmi_debug;
@@ -13,8 +14,8 @@ static uint16_t registers[HMI_REGISTER_COUNT];
 static uint16_t saturated_age(unsigned seen,uint32_t age){return !seen || age>65535U?65535U:(uint16_t)age;}
 void hmi_register_snapshot(uint16_t r[HMI_REGISTER_COUNT],uint32_t now){
  memset(r,0,HMI_REGISTER_COUNT*sizeof(*r));
- r[0]=0xca15;r[1]=2;r[2]=0x0300;r[3]=(uint16_t)(now/1000U);
- r[4]=(uint16_t)(g_bench_debug.link_up?1U:0U);r[4]|=0x0300U; /* Power blocked, read-only bench. */
+ r[0]=0xca15;r[1]=3;r[2]=0x0403;r[3]=(uint16_t)(now/1000U);
+ r[4]=(uint16_t)(g_bench_debug.link_up?1U:0U);r[4]|=(uint16_t)(BENCH_SOURCE2_DAC_UNLOCKED?0U:0x0100U); /* Bit8 DAC locked; bit9 now clear (limited writes). */
  r[5]=(uint16_t)g_n1040_debug.count;r[7]=(uint16_t)g_rs485_debug.uart_errors;
  r[8]=(uint16_t)g_hmi_debug.requests;r[9]=(uint16_t)g_bench_debug.boot_stage;
  for(unsigned i=0;i<g_n1040_debug.count && i<N1040_MAX_NODES;i++){
@@ -35,6 +36,9 @@ void hmi_register_snapshot(uint16_t r[HMI_REGISTER_COUNT],uint32_t now){
  r[53]=(uint16_t)g_adc_debug.blocks;r[54]=(uint16_t)g_adc_debug.error;
  r[55]=(uint16_t)g_adc_debug.phase;r[56]=BENCH_ADC_REFERENCE_MV;
  r[57]=(uint16_t)g_adc_debug.skipped_blocks;
+ r[58]=(uint16_t)g_source2_debug.requested_ma;r[59]=(uint16_t)g_source2_debug.enabled;
+ r[60]=(uint16_t)g_source2_debug.dac_code;r[61]=(uint16_t)g_source2_debug.command_mv;
+ r[62]=(uint16_t)g_source2_debug.state;r[63]=(uint16_t)g_source2_debug.last_error;
 }
 void hmi_init(uint32_t now){
  memset((void *)&g_hmi_debug,0,sizeof(g_hmi_debug));
@@ -46,18 +50,19 @@ void hmi_step(uint32_t now){
  uint8_t request[256],reply[133];size_t n=hmi_uart_take_frame(request,sizeof(request));
  if(!n)return;
  hmi_register_snapshot(registers,now);slave_result_t result;
- size_t length=mb_slave_read(request,n,BENCH_HMI_ADDRESS,registers,HMI_REGISTER_COUNT,reply,sizeof(reply),&result);
+ size_t length=mb_slave_handle(request,n,BENCH_HMI_ADDRESS,registers,HMI_REGISTER_COUNT,source2_write,now,reply,sizeof(reply),&result);
  if(result==SLAVE_IGNORED){g_hmi_debug.ignored++;return;}
  if(result==SLAVE_CRC_ERROR){g_hmi_debug.crc_errors++;return;}
  if(result==SLAVE_BAD_FRAME){g_hmi_debug.bad_frames++;return;}
  g_hmi_debug.requests++;g_hmi_debug.last_request_ms=now;
+ if(result==SLAVE_OK)source2_link_seen(now);
  if(result==SLAVE_EXCEPTION)g_hmi_debug.exceptions++;
  if(length && !hmi_uart_busy() && hmi_uart_send(reply,length))g_hmi_debug.responses++;
  else g_hmi_debug.tx_failures++;
 }
 int hmi_json(char *out,size_t capacity){
  if(!out || !capacity)return -1;
- int n=snprintf(out,capacity,"{\"enabled\":%u,\"uart\":\"UART4\",\"tx_pin\":\"%s\",\"rx_pin\":\"%s\",\"baud\":%u,\"address\":%u,\"parity\":%u,\"readonly\":true,\"map_version\":2,\"init_status\":%lu,\"requests\":%lu,\"responses\":%lu,\"exceptions\":%lu,\"crc_errors\":%lu,\"bad_frames\":%lu,\"ignored\":%lu,\"tx_failures\":%lu,\"last_request_ms\":%lu,\"rx_bytes\":%lu,\"uart_error\":%lu,\"uart_errors\":%lu,\"restarts\":%lu,\"tx_timeouts\":%lu}",
+ int n=snprintf(out,capacity,"{\"enabled\":%u,\"uart\":\"UART4\",\"tx_pin\":\"%s\",\"rx_pin\":\"%s\",\"baud\":%u,\"address\":%u,\"parity\":%u,\"readonly\":false,\"write_offsets\":[58,59],\"map_version\":3,\"init_status\":%lu,\"requests\":%lu,\"responses\":%lu,\"exceptions\":%lu,\"crc_errors\":%lu,\"bad_frames\":%lu,\"ignored\":%lu,\"tx_failures\":%lu,\"last_request_ms\":%lu,\"rx_bytes\":%lu,\"uart_error\":%lu,\"uart_errors\":%lu,\"restarts\":%lu,\"tx_timeouts\":%lu}",
  BENCH_HMI_ENABLED,BENCH_HMI_TX_NAME,BENCH_HMI_RX_NAME,BENCH_HMI_BAUD,BENCH_HMI_ADDRESS,BENCH_HMI_PARITY,
  (unsigned long)g_hmi_uart_debug.init_status,(unsigned long)g_hmi_debug.requests,
  (unsigned long)g_hmi_debug.responses,(unsigned long)g_hmi_debug.exceptions,

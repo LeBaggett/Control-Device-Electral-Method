@@ -1,7 +1,13 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CAIS | Bancada H753</title>
-<style>:root{font-family:system-ui,sans-serif;color:#173344;background:#edf3f5}body{max-width:1050px;margin:auto;padding:32px 20px}header{display:flex;justify-content:space-between;align-items:center;gap:16px}small{color:#536976}h1{font-size:32px;margin:10px 0}h2{font-size:16px}#badge{border-radius:30px;background:#dbe5e9;padding:10px 18px}.online{background:#c4eee5!important;color:#095d4e}.offline{background:#ffe1dc!important;color:#923321}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:16px;margin:28px 0}.card,section{background:white;border:1px solid #d6e1e6;border-radius:16px;padding:22px}.value{font-size:30px;font-weight:650;margin-top:12px}.notice{border-left:4px solid #087f8c;padding:14px 18px;background:#e0f0f0;border-radius:5px;margin:24px 0}table{width:100%;border-collapse:collapse}td{padding:10px;border-bottom:1px solid #edf3f5}td:last-child{text-align:right;font-variant-numeric:tabular-nums}footer{margin:24px 0;color:#536976;font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}details{margin-top:18px}</style>
-<header><div><small>INSTITUTO CAIS / MVP</small><h1>Bancada H753</h1><small>Etapa 2 - Ethernet e N1040i / RS485</small></div><span id="badge">Conectando</span></header>
-<div class="notice">Somente leitura. Este firmware nao possui comandos para fonte de corrente, rele ou aquecedor. N1040i por RS485 em leitura. ADC ainda nao implementado.</div>
+<style>:root{font-family:system-ui,sans-serif;color:#173344;background:#edf3f5}body{max-width:1050px;margin:auto;padding:32px 20px}header{display:flex;justify-content:space-between;align-items:center;gap:16px}small{color:#536976}h1{font-size:32px;margin:10px 0}h2{font-size:16px}#badge{border-radius:30px;background:#dbe5e9;padding:10px 18px}.online{background:#c4eee5!important;color:#095d4e}.offline{background:#ffe1dc!important;color:#923321}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:16px;margin:28px 0}.card,section{background:white;border:1px solid #d6e1e6;border-radius:16px;padding:22px}.value{font-size:30px;font-weight:650;margin-top:12px}.notice{border-left:4px solid #087f8c;padding:14px 18px;background:#e0f0f0;border-radius:5px;margin:24px 0}table{width:100%;border-collapse:collapse}td{padding:10px;border-bottom:1px solid #edf3f5}td:last-child{text-align:right;font-variant-numeric:tabular-nums}footer{margin:24px 0;color:#536976;font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}details{margin-top:18px}
+.voltage-card{margin:20px 0;border-left:4px solid #087f8c;padding:20px 22px;background:#fff}.voltage-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.voltage-card h2{margin:0;font-size:16px}.voltage-heading small{display:block;margin-top:5px;font-size:12px}.reading-status{font-size:12px;font-weight:600;padding:6px 10px;border-radius:20px;background:#e8eef1;color:#536976}.reading-status.good{background:#d7f2e7;color:#166249}.reading-status.warn{background:#fff0d0;color:#865b08}.reading-status.bad{background:#ffe1dc;color:#923321}.voltage-reading{display:flex;align-items:baseline;gap:7px;color:#087f8c;font-variant-numeric:tabular-nums}.voltage-number{font-size:26px;font-weight:650;line-height:1.2}.voltage-unit{font-size:17px;color:#536976}.voltage-meta{display:flex;gap:24px;flex-wrap:wrap;margin:14px 0}.voltage-meta small{display:block;font-size:12px}.voltage-meta strong{display:block;margin-top:4px;font-size:14px;font-variant-numeric:tabular-nums}.voltage-note{color:#536976;font-size:13px;line-height:1.5}.voltage-card.unavailable .voltage-reading{color:#8a9ba4}.voltage-card details{margin-top:12px}.voltage-card summary{cursor:pointer;color:#536976;font-size:12px}@media(max-width:500px){body{padding:20px 14px}.voltage-card{padding:18px}.voltage-heading{gap:12px}.voltage-number{font-size:24px}}
+</style>
+<header><div><small>INSTITUTO CAIS / MVP</small><h1>Bancada H753</h1><small>Monitoramento de temperatura e tensão</small></div><span id="badge">Conectando</span></header>
+<div class="notice">Monitoramento das temperaturas e da tensão Vf.</div>
+<section id="voltagecard" class="voltage-card unavailable" aria-labelledby="voltagetitle">
+ <div class="voltage-heading"><div><h2 id="voltagetitle">Vf · tensão de entrada</h2><small>PA6 · média do bloco</small></div><div class="voltage-reading"><span id="adcvoltage" class="voltage-number">—</span><span class="voltage-unit">V</span></div><span id="adcstatus" class="reading-status" role="status">Aguardando leitura</span></div>
+ <details><summary>Detalhes da aquisição</summary><p class="voltage-note" id="adcnote">Aguardando dados da entrada.</p><p class="voltage-note" id="adcrange">—</p><div class="voltage-meta"><div><small>Mínimo do bloco</small><strong id="adcmin">—</strong></div><div><small>Máximo do bloco</small><strong id="adcmax">—</strong></div><div><small>Última atualização</small><strong id="adcupdated">—</strong></div></div><pre id="adcraw">Aguardando ADC.</pre></details>
+</section>
 <div class="grid"><div class="card"><small>Tempo ligado</small><div class="value" id="up">--</div></div><div class="card"><small>CPU</small><div class="value" id="cpu">--</div></div><div class="card"><small>Respostas recebidas nesta pagina</small><div class="value" id="received">0</div></div><div class="card"><small>Maior intervalo do superloop</small><div class="value" id="gap">--</div></div></div>
 <section><h2>Diagnostico de comunicacao</h2><table><tr><td>Versao</td><td id="version">--</td></tr><tr><td>Link Ethernet</td><td id="link">--</td></tr><tr><td>Mudancas de link</td><td id="changes">--</td></tr><tr><td>Quadros recebidos / transmitidos</td><td id="frames">--</td></tr><tr><td>Falhas de transmissao</td><td id="errors">--</td></tr><tr><td>Ultima resposta valida</td><td id="last">--</td></tr></table><details><summary>Dados completos da placa</summary><pre id="raw">Aguardando primeira resposta.</pre></details></section>
 <section style="margin-top:20px"><h2>N1040i / RS485</h2><p id="n1040bus">Aguardando diagnostico serial.</p><div id="n1040nodes"></div><details><summary>Diagnostico serial completo</summary><pre id="n1040raw">--</pre></details></section>
@@ -32,7 +38,40 @@ async function updateHmi(){const controller=new AbortController();const timer=se
  el('hmiraw').textContent=JSON.stringify(d,null,2);
  }catch(error){el('hmistate').textContent='Diagnostico da IHM indisponivel; dados antigos.';}
  finally{clearTimeout(timer);setTimeout(updateHmi,1000);}}updateHmi();
-</script><section><h2>ADC / DMA - entrada PA6</h2><p>Tensao no pino, referencia nominal. Entrada desconectada pode flutuar.</p><pre id="adcraw">Aguardando ADC.</pre></section>
+</script>
 <script>
-async function pollAdc(){try{const r=await fetch('/api/adc',{cache:'no-store',signal:AbortSignal.timeout(2000)});if(!r.ok)throw Error(r.status);document.getElementById('adcraw').textContent=JSON.stringify(await r.json(),null,2);}catch(e){document.getElementById('adcraw').textContent='ADC indisponivel; nao usar dados anteriores.';}finally{setTimeout(pollAdc,500);}}pollAdc();
-</script></html>
+let adcLastResponse=0;
+const voltageFormat=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3});
+function clearAdc(message,statusClass='bad'){
+ el('adcrange').textContent='Sem bloco atual para avaliar os picos.';el('adcvoltage').textContent='—';el('adcmin').textContent='—';el('adcmax').textContent='—';el('adcupdated').textContent='—';
+ el('adcstatus').textContent=message;el('adcstatus').className='reading-status '+statusClass;el('voltagecard').className='voltage-card unavailable';
+}
+function renderAdc(d){
+ el('adcraw').textContent=JSON.stringify(d,null,2);
+ if(!d || !d.valid || d.phase!==7 || d.error || d.init_status){
+  clearAdc('Aquisição indisponível','warn');el('adcnote').textContent='Sem uma leitura recente e válida. Consulte os detalhes da aquisição.';return;
+ }
+ const ref=d.reference_mv_nominal;
+ if(!Number.isFinite(ref)||ref<=0||ref>3600||!Number.isFinite(d.input_mv)||d.input_mv<0||d.input_mv>ref||
+    !Number.isInteger(d.min_raw)||!Number.isInteger(d.max_raw)||d.min_raw<0||d.max_raw>65535||d.min_raw>d.max_raw||
+    !Number.isInteger(d.mean_raw)||d.mean_raw<d.min_raw||d.mean_raw>d.max_raw)throw Error('Dados ADC inconsistentes');
+ const nearLimit=d.mean_raw>=Math.floor(65535*0.99);
+ const railSample=d.min_raw===0 || d.max_raw===65535;
+ el('adcvoltage').textContent=voltageFormat.format(d.input_mv/1000);
+ el('adcmin').textContent=voltageFormat.format(d.min_raw*ref/65535000)+' V';
+ el('adcmax').textContent=voltageFormat.format(d.max_raw*ref/65535000)+' V';
+ el('adcupdated').textContent=new Date().toLocaleTimeString('pt-BR');el('voltagecard').className='voltage-card';
+ el('adcstatus').textContent=nearLimit?'Média próxima ao limite':'Dados recentes';el('adcstatus').className='reading-status '+(nearLimit?'warn':'good');
+ el('adcrange').textContent=railSample?'Há amostras nos extremos do ADC neste bloco. Isso descreve os picos, não a tensão média exibida.':'Nenhuma amostra nos extremos do ADC neste bloco.';
+ el('adcnote').textContent=nearLimit?'A média está próxima da referência superior do ADC. Confira a tensão de entrada.':
+  'Tensão em PA6, calculada com referência nominal de '+voltageFormat.format(ref/1000)+' V. Sem DUT, a entrada pode flutuar.';
+}
+async function pollAdc(){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),2000);try{
+ const r=await fetch('/api/adc',{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error(r.status);
+ renderAdc(await r.json());adcLastResponse=Date.now();
+ }catch(error){clearAdc('Sem comunicação');el('adcnote').textContent='A leitura anterior foi ocultada. Aguardando a conexão com a placa.';el('adcraw').textContent='Sem atualização válida.';}
+ finally{clearTimeout(timer);setTimeout(pollAdc,500);}}
+setInterval(()=>{if(adcLastResponse && Date.now()-adcLastResponse>2500){clearAdc('Leitura desatualizada');el('adcnote').textContent='Sem atualização recente. A tensão anterior não representa o estado atual.';}},500);
+pollAdc();
+</script><section><h2>Fonte 2 / DAC</h2><p>Comando nominal, sem telemetria de corrente. Rele de isolamento ainda nao implementado.</p><pre id="source2raw">Aguardando diagnostico.</pre></section>
+<script>async function pollSource2(){try{const r=await fetch('/api/source2',{cache:'no-store',signal:AbortSignal.timeout(2000)});if(!r.ok)throw Error(r.status);document.getElementById('source2raw').textContent=JSON.stringify(await r.json(),null,2);}catch(e){document.getElementById('source2raw').textContent='Fonte 2 indisponivel; nao usar valores antigos.';}finally{setTimeout(pollSource2,1000);}}pollSource2();</script></html>

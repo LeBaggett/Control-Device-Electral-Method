@@ -14,12 +14,15 @@ with tempfile.TemporaryDirectory(prefix='h753-tests-') as tmp:
 #define HTTPD_FSDATA_FILE "empty_fsdata.h"
 ''')
  (d/'test.c').write_text('''#include "bench_diag.h"
+#include "source2.h"
+volatile source2_debug_t g_source2_debug;
 #include "lwip/apps/fs.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 int n1040_json(char *out,size_t cap){return snprintf(out,cap,"{}");}
+int source2_json(char *out,size_t cap){return snprintf(out,cap,"{}");}
 int adc_json(char *out,size_t cap){return snprintf(out,cap,"{}");}
 int hmi_json(char *out,size_t cap){return snprintf(out,cap,"{}");}
 static unsigned allocated,fail_alloc;
@@ -46,6 +49,7 @@ int main(void){
  const char *length=strstr(b.data,"Content-Length: ");assert(length);
  assert((size_t)atoi(length+16)==strlen(body));
  puts(body);fs_close(&a);fs_close(&b);assert(allocated==0);
+ assert(fs_open(&a,"/api/source2")==0 && allocated==1);fs_close(&a);assert(allocated==0);
  assert(fs_open(&a,"/api/adc")==0 && allocated==1);fs_close(&a);assert(allocated==0);
  fail_alloc=1;assert(fs_open(&a,"/api/status")==ERR_VAL);
  assert(g_bench_debug.http_alloc_failures==1 && allocated==0);
@@ -67,5 +71,5 @@ int main(void){
  assert 'HAL_ETH_Transmit(&' not in eth
  for p in list((root/'Application').rglob('*.c'))+list((root/'Core/Src').glob('*.c')):
   if 'tests' in p.parts:continue
-  assert not re.search(r'\bpower_enable\w*\s*\(',p.read_text()) and 'HAL_DAC_' not in p.read_text()
- print('PASS: no power implementation, no polling ETH transmit, bounded RX service, D-cache explicitly disabled in stage 1')
+  assert not re.search(r'\bpower_enable\w*\s*\(',p.read_text()) and ('HAL_DAC_' not in p.read_text() or p.name=='source2_port.c')
+ print('PASS: no relay implementation, DAC isolated in port and locked by default, no polling ETH transmit, bounded RX service, D-cache explicitly disabled in stage 1')

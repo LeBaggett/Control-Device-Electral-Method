@@ -1,12 +1,14 @@
 #include "hmi_uart.h"
 #include "bench_config.h"
 #include "pinout.h"
+#include "hmi_echo.h"
 #include <string.h>
 /* This buffer is in AXI SRAM (.bss), accessible by DMA1. D-cache stays OFF.
  * Do not move it to DTCM or enable D-cache without a coherency design. */
 static uint8_t dma_rx[256] __attribute__((aligned(32)));
 static uint8_t tx[133],frame[256],ready[256];
-static size_t frame_len,ready_len;
+static size_t frame_len,ready_len,last_tx_len;
+static uint8_t echo_pending;
 static uint32_t consumed,tx_started,retry_at,tx_budget_ms;
 static uint8_t overflow,initialized;
 static volatile uint32_t produced,last_cycles,last_ms,rx_error;
@@ -86,7 +88,7 @@ void hmi_uart_error(UART_HandleTypeDef *h){
 int hmi_uart_busy(void){return !initialized || rx_error || transmitting || ready_len || frame_len || !quiet();}
 int hmi_uart_send(const uint8_t *data,size_t length){
  if(!data || length<5 || length>sizeof(tx) || hmi_uart_busy())return 0;
- memcpy(tx,data,length);direction(1);transmitting=1;tx_started=HAL_GetTick();
+ memcpy(tx,data,length);last_tx_len=length;echo_pending=1;direction(1);transmitting=1;tx_started=HAL_GetTick();
  tx_budget_ms=(uint32_t)((length*11000U+BENCH_HMI_BAUD-1U)/BENCH_HMI_BAUD)+20U;
  if(HAL_UART_Transmit_IT(&g_hmi_uart,tx,(uint16_t)length)!=HAL_OK){direction(0);transmitting=0;rx_error=1;return 0;}
  g_hmi_uart_debug.tx_frames++;return 1;
@@ -117,7 +119,12 @@ void hmi_uart_step(uint32_t now){
   if(produced-consumed>sizeof(dma_rx)){overflow=1;frame_len=0;consumed=produced;g_hmi_uart_debug.overruns++;}
  }
  if(quiet() && consumed==produced){
-  if(frame_len && !overflow && !ready_len){memcpy(ready,frame,frame_len);ready_len=frame_len;}
+  /* FC06 response equals its request: suppress a bounded local TX echo,
+   * otherwise an automatic-direction converter could create a write/reply loop.
+   * Normal master retries occur after the configured 1000 ms timeout. */
+  int echo=echo_pending && hmi_is_local_echo(frame,frame_len,tx,last_tx_len,(uint32_t)(now-tx_started),tx_budget_ms+10U);
+  if(echo)echo_pending=0;
+  if(frame_len && !overflow && !ready_len && !echo){memcpy(ready,frame,frame_len);ready_len=frame_len;}
   if(overflow)g_hmi_uart_debug.overruns++;
   frame_len=0;overflow=0;
  }

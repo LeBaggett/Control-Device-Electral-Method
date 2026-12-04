@@ -1,6 +1,21 @@
 #ifndef BENCH_CONFIG_H
 #define BENCH_CONFIG_H
-#define BENCH_VERSION "0.3.0-adc-dma"
+#define BENCH_VERSION "0.4.3-web-voltage"
+/* First circuit bring-up: keep locked until PA4 voltage is checked without DUT.
+ * Override only for a deliberate electrical bench test; zero DAC is not a relay. */
+#ifndef BENCH_SOURCE2_DAC_UNLOCKED
+#define BENCH_SOURCE2_DAC_UNLOCKED 0U
+#endif
+#define BENCH_SOURCE2_REFERENCE_MV 3300U
+#define BENCH_SOURCE2_MAX_MV 2000U
+#define BENCH_SOURCE2_MAX_MA 1818U
+#define BENCH_SOURCE2_LINK_TIMEOUT_MS 5000U
+#if BENCH_SOURCE2_DAC_UNLOCKED > 1U || BENCH_SOURCE2_REFERENCE_MV < 2000U || BENCH_SOURCE2_REFERENCE_MV > 3600U
+#error "Invalid source 2 DAC lock/reference"
+#endif
+#if BENCH_SOURCE2_MAX_MV > 2000U || BENCH_SOURCE2_MAX_MV > BENCH_SOURCE2_REFERENCE_MV || BENCH_SOURCE2_MAX_MA > 1818U || BENCH_SOURCE2_LINK_TIMEOUT_MS < 1000U
+#error "Unsafe source 2 configuration"
+#endif
 /* Input-pin voltage only; nominal VDDA, not an external reference or DUT gain. */
 #define BENCH_ADC_REFERENCE_MV 3300U
 #define BENCH_ADC_SAMPLE_HZ 1000U

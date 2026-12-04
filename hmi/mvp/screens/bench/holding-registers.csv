@@ -1,9 +1,9 @@
 ﻿offset_decimal,reference_4xxxx,name,type,scale,access,meaning
 0,40001,signature,uint16,hex,read,0xCA15; usar para confirmar base de endereçamento
-1,40002,map_version,uint16,1,read,Versão 2 do contrato; extensão ADC aditiva
-2,40003,firmware_minor_patch,uint16,hex,read,0x0300 para versão 0.3.0
+1,40002,map_version,uint16,1,read,Versão 3 do contrato; fonte 2 DAC
+2,40003,firmware_minor_patch,uint16,hex,read,0x0403 para versão 0.4.3
 3,40004,uptime_seconds,uint16,1 s,read,Heartbeat; contador de segundos módulo 65536
-4,40005,status_bits,uint16,bits,read,bit0 link Ethernet; bits1..3 canais válidos; bit8 sem driver de potência; bit9 somente leitura
+4,40005,status_bits,uint16,bits,read,bit0 Ethernet; bits1..3 NOVUS válidos; bit8 DAC bloqueado; bit9 zero (escritas limitadas)
 5,40006,configured_channels,uint16,1,read,Quantidade configurada de NOVUS
 6,40007,valid_channels,uint16,1,read,Quantidade de leituras válidas
 7,40008,novus_uart_errors,uint16,1,read,Contador módulo 65536
@@ -57,9 +57,9 @@
 55,40056,adc_phase,uint16,1,read,Fase; 7 aquisição; 8 falha
 56,40057,adc_reference_mv,uint16,mV,read,Referência nominal
 57,40058,adc_skipped_low,uint16,1,read,Blocos não processados; 16 bits inferiores
-58,40059,reserved,uint16,1,read,Reservado; zero
-59,40060,reserved,uint16,1,read,Reservado; zero
-60,40061,reserved,uint16,1,read,Reservado; zero
-61,40062,reserved,uint16,1,read,Reservado; zero
-62,40063,reserved,uint16,1,read,Reservado; zero
-63,40064,reserved,uint16,1,read,Reservado; zero
+58,40059,source2_requested_ma,uint16,mA,read/write,Pedido 0..1818 mA; novo valor desabilita comando
+59,40060,source2_enabled,uint16,0/1,read/write,Habilitar comando DAC; sem atuação de relé; bloqueado por padrão
+60,40061,source2_dac_code,uint16,counts,read,Último código enviado; nominal 0..2481
+61,40062,source2_command_mv,uint16,mV,read,Tensão calculada; não medida
+62,40063,source2_state,uint16,1,read,0 bloqueado; 1 desabilitado; 2 habilitado; 3 falha
+63,40064,source2_error,uint16,1,read,0 OK; 1 faixa; 2 bloqueio; 3 HAL; 4 timeout; 5 pedido zero

@@ -2,7 +2,11 @@
 
 Ponto de entrada para quem vai desenvolver as telas da **Delta DOP-107BV (800 × 480)**. O STM32 já publica as informações em um **mapa de registradores Modbus RTU**; os objetos do DOPSoft consultam esse mapa.
 
-**Firmware de referência:** `0.3.0-adc-dma`, mapa versão **2**. **Editor usado no projeto:** DOPSoft 4.00.16.
+**Firmware de referência:** `0.4.3-web-voltage`, mapa versão **3**. **Editor usado no projeto:** DOPSoft 4.00.16.
+
+## Fonte 2: Numeric Input e habilitação
+
+Veja [FONTE_2_CORRENTE.md](FONTE_2_CORRENTE.md) para acrescentar os controles. O mapa 3 já foi gravado na bancada com DAC bloqueado. Os controles operacionais de relé/seleção física permanecem pendentes.
 
 ## Comece por aqui
 
@@ -12,7 +16,7 @@ Ponto de entrada para quem vai desenvolver as telas da **Delta DOP-107BV (800 ×
 4. Adicionar os objetos de temperatura e validade indicados neste guia.
 5. Usar o [mapa completo em CSV](../screens/bench/holding-registers.csv) para os demais dados.
 
-O arquivo DPA foi preservado como recebido do trabalho local. Ele é um projeto em andamento: sua inclusão no Git não significa que todas as telas ou os novos objetos ADC já foram montados, compilados ou testados na IHM.
+O DPA versionado foi atualizado a partir da cópia local da equipe: inclui o campo Vf, Numeric Display Word em W40052, unsigned e três casas decimais, ganho 1. A transferência para a IHM fica com o usuário. Os controles locais existentes não foram ligados automaticamente aos novos comandos de fonte 2.
 
 ## Como o STM32 fornece as informações
 
@@ -75,8 +79,8 @@ Assim, o offset 11 do firmware aparece como **W40012** no DOPSoft. Não enviar o
 | Dado | DOPSoft | Formato / interpretação |
 |---|---|---|
 | Assinatura | W40001 | Hexadecimal: CA15 |
-| Versão do mapa | W40002 | Unsigned: 2 |
-| Versão do firmware | W40003 | Hexadecimal: 0300 |
+| Versão do mapa | W40002 | Unsigned: 3 |
+| Versão do firmware | W40003 | Hexadecimal: 0403 |
 | Heartbeat | W40004 | Unsigned, segundos; dá a volta após 65535 |
 | Quantidade de NOVUS configurados / válidos | W40006 / W40007 | Unsigned |
 | Temperatura NOVUS 247 | W40012 | Signed, uma casa decimal |
@@ -96,7 +100,7 @@ Assim, o offset 11 do firmware aparece como **W40012** no DOPSoft. Não enviar o
 | ADC: referência nominal | W40057 | Unsigned, mV |
 | ADC: blocos não processados | W40058 | Unsigned, 16 bits inferiores |
 
-W40059…W40064 permanecem reservados. O [CSV](../screens/bench/holding-registers.csv) contém também os diagnósticos por canal, idades de leitura, timeouts e códigos de erro. Contadores publicados em 16 bits voltam a zero; isso não indica sozinho uma falha.
+W40059…W40064 agora são usados pela fonte 2, conforme [guia específico](FONTE_2_CORRENTE.md); somente W40059/W40060 aceitam escrita. O [CSV](../screens/bench/holding-registers.csv) contém também os diagnósticos por canal, idades de leitura, timeouts e códigos de erro. Contadores publicados em 16 bits voltam a zero; isso não indica sozinho uma falha.
 
 ## Exemplo: mostrar a temperatura do primeiro NOVUS
 
@@ -133,7 +137,7 @@ O estado online do NOVUS significa comunicação com o indicador; seu sensor ain
 
 Navegação, imagens, textos, seleção local de idioma, brilho e som pertencem ao projeto da IHM e aos recursos do DOPSoft. As artes [React/TypeScript](../artwork/README.md) são referências visuais; não são executadas diretamente pela Delta. Exportar imagens e sobrepor objetos nativos de leitura no DOPSoft.
 
-O contrato atual é **somente leitura**, com FC03/FC04. Não há registradores de iniciar ensaio/calibração, alterar IP, controlar corrente ou aquecedor, nem autenticação implementada no STM32. Uma tela de login local não cria autorização no firmware. Para futuras operações, combinar registradores, validação, resposta e tratamento de falhas antes de desenhar botões de escrita.
+As leituras usam FC03/FC04; há escrita limitada em W40059/W40060 para a fonte 2, descrita no [guia específico](FONTE_2_CORRENTE.md). Há pedido de corrente e habilitação lógica do DAC da fonte 2, bloqueado por padrão. Não há registradores de iniciar ensaio/calibração, alterar IP, controlar relés ou aquecedor, nem autenticação implementada no STM32. Uma tela de login local não cria autorização no firmware. Para futuras operações, combinar registradores, validação, resposta e tratamento de falhas antes de desenhar botões de escrita.
 
 ## Manutenção e entrega
 
@@ -143,4 +147,4 @@ O contrato atual é **somente leitura**, com FC03/FC04. Não há registradores d
 - Compilar no DOPSoft e verificar os objetos alterados na IHM quando houver bancada disponível.
 - A comunicação anterior da IHM e dos três NOVUS foi confirmada pelo usuário; a extensão ADC ainda aguarda teste físico.
 
-Este commit organiza o projeto e documenta o contrato. Não modifica o conteúdo do DPA nem comprova sua compilação ou transferência para a Delta.
+O projeto DPA foi preservado durante a organização; a extensão da fonte 2 requer acrescentar os objetos descritos no guia específico. Não modifica o conteúdo do DPA nem comprova sua compilação ou transferência para a Delta.

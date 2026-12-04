@@ -1,5 +1,6 @@
 #include "bench_diag.h"
 #include "bench_config.h"
+#include "source2.h"
 #include <stdio.h>
 #include <string.h>
 volatile bench_diag_t g_bench_debug;
@@ -23,13 +24,13 @@ int bench_diag_json(char *out,size_t capacity) {
  if(!out || !capacity)return -1;
  /* Only bounded integers and fixed strings; no dynamic/unescaped input. */
  int n=snprintf(out,capacity,
- "{\"version\":\"" BENCH_VERSION "\",\"power_enabled\":false,"
+ "{\"version\":\"" BENCH_VERSION "\",\"power_enabled\":%s,"
  "\"uptime_ms\":%lu,\"loops\":%lu,\"max_gap_ms\":%lu,"
  "\"core_hz\":%lu,\"hclk_hz\":%lu,\"boot_stage\":%lu,\"fatal_code\":%lu,"
  "\"link_up\":%lu,\"link_changes\":%lu,\"http_requests\":%lu,"
  "\"rx_frames\":%lu,\"tx_frames\":%lu,\"tx_failures\":%lu,"
  "\"eth_error\":%lu,\"dma_error\":%lu,\"phy_status\":%lu}",
- (unsigned long)g_bench_debug.uptime_ms,(unsigned long)g_bench_debug.loops,
+ g_source2_debug.enabled?"true":"false",(unsigned long)g_bench_debug.uptime_ms,(unsigned long)g_bench_debug.loops,
  (unsigned long)g_bench_debug.max_gap_ms,(unsigned long)g_bench_debug.core_hz,
  (unsigned long)g_bench_debug.hclk_hz,(unsigned long)g_bench_debug.boot_stage,
  (unsigned long)g_bench_debug.fatal_code,(unsigned long)g_bench_debug.link_up,

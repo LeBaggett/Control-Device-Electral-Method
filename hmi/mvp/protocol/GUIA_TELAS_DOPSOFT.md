@@ -1,5 +1,7 @@
 # Guia para desenvolver telas — Delta DOP-107BV
 
+> **Revisão 0.4.0 / mapa 3:** a descrição anterior de somente leitura foi estendida para aceitar comandos somente em W40059/W40060. Os demais dados permanecem somente leitura. Consultar [guia da fonte 2](../dopsoft/FONTE_2_CORRENTE.md) para objetos, escala, bloqueio inicial e limitações. Este documento preserva o histórico da primeira tela.
+
 Contrato de comunicação da bancada CAIS / NUCLEO-H753ZI. Revisão: 2026-11-27.
 Firmware de referência: **0.3.0-adc-dma**, mapa versão **2**.
 

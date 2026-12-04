@@ -35,5 +35,10 @@
 #define BENCH_ADC_CHANNEL ADC_CHANNEL_3
 #define BENCH_ADC_PIN_NAME "PA6"
 #define BENCH_ADC_GPIO_CLOCK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
-/* No relay, SELECT, DAC, heater or DUT source pins are configured here. */
+/* Optional source 2 DAC only; relay/SELECT/heater pins are still undefined. */
+#define BENCH_SOURCE2_DAC_PORT GPIOA
+#define BENCH_SOURCE2_DAC_PIN GPIO_PIN_4
+#define BENCH_SOURCE2_DAC_CHANNEL DAC_CHANNEL_1
+#define BENCH_SOURCE2_DAC_NAME "PA4"
+#define BENCH_SOURCE2_DAC_GPIO_CLOCK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
 #endif

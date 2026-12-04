@@ -7,3 +7,7 @@ Executar ambos na raiz da bancada, com Python 3, GCC host e Node disponíveis. E
 
 - `run_hmi_tests.py`: testa o mapa/serviço/servidor Modbus reais com transporte simulado, FC03/04, faixa, CRC, broadcasts, escritas rejeitadas, temperaturas assinadas, validade e JSON limitado.
 `run_adc_tests.py`: escala nominal, extremos e overflow das estatísticas ADC, sem validar hardware.
+
+- `run_source2_tests.py`: política e codec de escrita reais com DAC simulado, nas duas configurações; inclui limites, broadcast, timeout, reinicialização e falhas.
+
+- `run_voltage_ui_tests.py`: cartão de tensão real, formatação, validade, picos versus média, perda de comunicação e recuperação.

@@ -1,5 +1,7 @@
 # Tela de bancada — Delta DOP-107BV / UART4
 
+> **Revisão 0.4.0 / mapa 3:** a descrição anterior de somente leitura foi estendida para aceitar comandos somente em W40059/W40060. Os demais dados permanecem somente leitura. Consultar [guia da fonte 2](../../dopsoft/FONTE_2_CORRENTE.md) para objetos, escala, bloqueio inicial e limitações. Este documento preserva o histórico da primeira tela.
+
 ## Estado da entrega
 
 Firmware 0.2.8-hmi-9600 preparado para IHM mestre Modbus RTU, STM32 escravo endereço 1, 9600 baud, 8N1. PD1/TX e PD0/RX confirmados pelo usuário. O módulo RS485/TTL é separado do usado pelos NOVUS e tem direção automática. UART4 usa DMA1 Stream1; os NOVUS continuam em USART2/DMA1 Stream0. Ethernet e perfil rápido dos NOVUS são preservados.
@@ -42,3 +44,7 @@ O recebimento usa DMA circular e silêncio de frame no superloop, sem processame
 ## Validação física pendente
 
 UART4 no hardware, direção do módulo, porta COM/DB9, driver/projeto DOPSoft, correspondência do mapa, temperaturas negativas, falha de sensor, desligamento/reconexão da IHM e operação conjunta com Ethernet/NOVUS. O firmware foi testado no computador com transporte simulado; isso não substitui os testes físicos.
+
+## Projeto DPA atualizado
+
+Abrir [CAIS_MVP_Bancada.dpa](../../dopsoft/CAIS_MVP_Bancada.dpa). Inclui o campo Vf em W40052 (Word Unsigned Decimal, 1 dígito inteiro, 3 fracionários, Gain 1 e Offset 0), conferido no editor. O CSV de posições preserva a especificação original da primeira tela. A transferência da revisão atual fica com o usuário.
