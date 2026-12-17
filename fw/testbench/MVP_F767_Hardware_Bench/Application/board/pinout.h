@@ -34,11 +34,9 @@
 #define BENCH_ADC_CHANNEL ADC_CHANNEL_6
 #define BENCH_ADC_PIN_NAME "PA6"
 #define BENCH_ADC_GPIO_CLOCK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
-/* MAX471 outputs after voltage conditioning. CN9-1 and CN9-3. */
-#define BENCH_CURRENT_MEASURE_PIN GPIO_PIN_3
-#define BENCH_CURRENT_MEASURE_CHANNEL ADC_CHANNEL_3
-#define BENCH_CURRENT_HEAT_PIN GPIO_PIN_0
-#define BENCH_CURRENT_HEAT_CHANNEL ADC_CHANNEL_10
+/* MAX471 output after voltage conditioning. CN9-1. */
+#define BENCH_CURRENT_PIN GPIO_PIN_3
+#define BENCH_CURRENT_CHANNEL ADC_CHANNEL_3
 /* Optional source 2 DAC only; relay/SELECT/heater pins are still undefined. */
 #define BENCH_SOURCE2_DAC_PORT GPIOA
 #define BENCH_SOURCE2_DAC_PIN GPIO_PIN_4

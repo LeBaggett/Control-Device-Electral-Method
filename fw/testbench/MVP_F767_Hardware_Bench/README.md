@@ -81,12 +81,13 @@ disponíveis em outro local, passe o diretório com hal/ e device/ a tools/build
 Na versão 0.4.5, habilite a aquisição com
 `$env:BENCH_CURRENT_ADC_ENABLED='1'` antes de executar o build. O padrão
 preserva a aquisição de Vf com um canal. Com a opção ativa, cada disparo
-do TIM2 adquire Vf em PA6, OUT de medição em PA3 (CN9 pino 1) e OUT de
-aquecimento em PC0 (CN9 pino 3), em sequência. Confira a tensão e o retorno
-de cada circuito antes de ligá-lo à entrada analógica.
+do TIM2 adquire Vf em PA6 e o OUT do MAX471 em PA3 (CN9 pino 1). O MAX471
+fica no caminho comum às correntes comutadas de medição e aquecimento.
+Confira a tensão e o retorno antes de ligar o OUT à entrada analógica.
 
-A rota `/api/current` informa média bruta, mV e corrente em µA por canal.
-Configure `BENCH_CURRENT_*_UV_PER_A` e `BENCH_CURRENT_*_ZERO_UV` em
+A rota `/api/current` informa média bruta, mV e corrente em µA do sensor comum.
+A fase fica nula na bancada, que apenas observa o sinal. Configure
+`BENCH_CURRENT_UV_PER_A` e `BENCH_CURRENT_ZERO_UV` em
 `bench_config.h` a partir da sensibilidade e do offset aferidos. O
 campo `ua` fica nulo se a escala ainda estiver zerada, a aquisição
 estiver inválida ou houver amostra no topo da escala. `samples_valid`

@@ -10,11 +10,11 @@ volatile adc_debug_t g_adc_debug;
 static TIM_HandleTypeDef timer;
 /* SRAM1 (.bss), reachable by DMA2. D-cache remains disabled globally.
  * Each completed half is copied before DMA wraps; no float/HTTP work in ISR. */
-enum { ADC_BLOCK_SCANS = 32, ADC_INPUTS = BENCH_CURRENT_ADC_ENABLED ? 3 : 1 };
+enum { ADC_BLOCK_SCANS = 32, ADC_INPUTS = BENCH_CURRENT_ADC_ENABLED ? 2 : 1 };
 static uint16_t dma_samples[2 * ADC_BLOCK_SCANS * ADC_INPUTS] __attribute__((aligned(32)));
 static volatile uint16_t mailbox[ADC_INPUTS][ADC_BLOCK_SCANS];
 #if BENCH_CURRENT_ADC_ENABLED
-static adc_stats_t measurement_current, heating_current;
+static adc_stats_t shared_current;
 #endif
 static volatile uint32_t sequence,block_ms;
 static uint32_t consumed;
@@ -45,11 +45,8 @@ void adc_init(void){
  GPIO_InitTypeDef gpio={0};gpio.Pin=BENCH_ADC_PIN;gpio.Mode=GPIO_MODE_ANALOG;gpio.Pull=GPIO_NOPULL;
  HAL_GPIO_Init(BENCH_ADC_PORT,&gpio);
 #if BENCH_CURRENT_ADC_ENABLED
- __HAL_RCC_GPIOC_CLK_ENABLE();
- gpio.Pin=BENCH_CURRENT_MEASURE_PIN;
+ gpio.Pin=BENCH_CURRENT_PIN;
  HAL_GPIO_Init(GPIOA,&gpio);
- gpio.Pin=BENCH_CURRENT_HEAT_PIN;
- HAL_GPIO_Init(GPIOC,&gpio);
 #endif
  g_adc_dma.Instance=DMA2_Stream0;g_adc_dma.Init.Channel=DMA_CHANNEL_0;
  g_adc_dma.Init.Direction=DMA_PERIPH_TO_MEMORY;g_adc_dma.Init.PeriphInc=DMA_PINC_DISABLE;
@@ -70,9 +67,7 @@ void adc_init(void){
 
  if(!checked(HAL_ADC_ConfigChannel(&g_adc_handle,&channel)))return;
 #if BENCH_CURRENT_ADC_ENABLED
- channel.Channel=BENCH_CURRENT_MEASURE_CHANNEL;channel.Rank=2U;
- if(!checked(HAL_ADC_ConfigChannel(&g_adc_handle,&channel)))return;
- channel.Channel=BENCH_CURRENT_HEAT_CHANNEL;channel.Rank=3U;
+ channel.Channel=BENCH_CURRENT_CHANNEL;channel.Rank=2U;
  if(!checked(HAL_ADC_ConfigChannel(&g_adc_handle,&channel)))return;
 #endif
  /* F767 ADC has no H7-style user calibration. APB1 = HCLK/4,
@@ -116,8 +111,7 @@ void adc_step(uint32_t now){
    g_adc_debug.mean_raw=stats.mean;g_adc_debug.min_raw=stats.minimum;g_adc_debug.max_raw=stats.maximum;
    g_adc_debug.last_raw=values[0][ADC_BLOCK_SCANS-1];
 #if BENCH_CURRENT_ADC_ENABLED
-   measurement_current=adc_block_stats(values[1],BENCH_ADC_REFERENCE_MV);
-   heating_current=adc_block_stats(values[2],BENCH_ADC_REFERENCE_MV);
+   shared_current=adc_block_stats(values[1],BENCH_ADC_REFERENCE_MV);
 #endif
    /* Nominal ADC input voltage, not calibrated DUT Vf. Use unrounded block mean. */
    g_adc_debug.millivolts=stats.millivolts;
@@ -155,18 +149,13 @@ static void current_microamps(char out[24], const adc_stats_t *stats,
 int adc_current_json(char *out,size_t capacity){
  if(!out || !capacity)return -1;
 #if BENCH_CURRENT_ADC_ENABLED
- char measurement_ua[24],heating_ua[24];
- current_microamps(measurement_ua,&measurement_current,
-                   BENCH_CURRENT_MEASURE_UV_PER_A,BENCH_CURRENT_MEASURE_ZERO_UV);
- current_microamps(heating_ua,&heating_current,
-                   BENCH_CURRENT_HEAT_UV_PER_A,BENCH_CURRENT_HEAT_ZERO_UV);
+ char ua[24];
+ current_microamps(ua,&shared_current,BENCH_CURRENT_UV_PER_A,BENCH_CURRENT_ZERO_UV);
  int n=snprintf(out,capacity,
   "{\"enabled\":true,\"samples_valid\":%s,\"sample_hz\":%u,"
-  "\"measurement\":{\"pin\":\"PA3\",\"raw\":%lu,\"mv\":%lu,\"ua\":%s},"
-  "\"heating\":{\"pin\":\"PC0\",\"raw\":%lu,\"mv\":%lu,\"ua\":%s}}",
+  "\"phase\":null,\"pin\":\"PA3\",\"raw\":%lu,\"mv\":%lu,\"ua\":%s}",
   g_adc_debug.valid?"true":"false",BENCH_ADC_SAMPLE_HZ,
-  (unsigned long)measurement_current.mean,(unsigned long)measurement_current.millivolts,measurement_ua,
-  (unsigned long)heating_current.mean,(unsigned long)heating_current.millivolts,heating_ua);
+  (unsigned long)shared_current.mean,(unsigned long)shared_current.millivolts,ua);
 #else
  int n=snprintf(out,capacity,"{\"enabled\":false}");
 #endif

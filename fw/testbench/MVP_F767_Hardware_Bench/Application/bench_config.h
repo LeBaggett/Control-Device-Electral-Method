@@ -7,12 +7,10 @@
 #if BENCH_CURRENT_ADC_ENABLED != 0 && BENCH_CURRENT_ADC_ENABLED != 1
 #error "BENCH_CURRENT_ADC_ENABLED must be 0 or 1"
 #endif
-/* Set the calibrated OUT sensitivity and zero offset for each channel.
+/* Set the calibrated OUT sensitivity and zero offset for the shared sensor.
  * Zero sensitivity leaves current unavailable while ADC diagnostics remain. */
-#define BENCH_CURRENT_MEASURE_UV_PER_A 0U
-#define BENCH_CURRENT_MEASURE_ZERO_UV 0U
-#define BENCH_CURRENT_HEAT_UV_PER_A 0U
-#define BENCH_CURRENT_HEAT_ZERO_UV 0U
+#define BENCH_CURRENT_UV_PER_A 0U
+#define BENCH_CURRENT_ZERO_UV 0U
 /* First circuit bring-up: keep locked until PA4 voltage is checked without DUT.
  * Override only for a deliberate electrical bench test; zero DAC is not a relay. */
 #ifndef BENCH_SOURCE2_DAC_UNLOCKED
