@@ -18,12 +18,10 @@ canvas{display:block;width:100%;height:190px}
 </style>
 <header><small>INSTITUTO CAIS · THERMA-2</small><h1>Thermal Analyzer</h1><p class="muted">Caracterização térmica do DUT</p></header>
 <nav>
-<button class="primary" id="read">Ler sessão por Ethernet</button>
-<label>Selecionar CSV <input id="file" type="file" accept=".csv,text/csv"></label>
-<button id="save" disabled>Baixar CSV</button>
+<button class="primary" id="read">Atualizar relatório</button>
 <button id="print" disabled>Imprimir / PDF</button>
 </nav>
-<p id="status" role="status">Conecte ao equipamento ou abra um CSV de sessão.</p>
+<p id="status" role="status">Selecione um ensaio no histórico da IHM e toque em Gerar relatório.</p>
 <p id="summary" class="muted"></p>
 <div class="grid">
 <article><h2>Tensão direta Vf</h2><canvas id="vf" aria-label="Vf em milivolts"></canvas></article>
@@ -36,44 +34,41 @@ canvas{display:block;width:100%;height:190px}
 'use strict';
 const el = key => document.getElementById(key);
 const fmt = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
-const fields = ['session','lot','mode','simulated','k_c_per_v','elapsed_ms','phase','vf_mv','temp_tenths','current_ua'];
-let dataset=null, original='';
-function numeric(value){
- if(!value?.trim())return null;
- const n=Number(value);
- return Number.isFinite(n)?n:null;
-}
-function parseCsv(source) {
- const lines=source.replace(/^\uFEFF/,'').split(/\r?\n/).filter(line=>line.trim());
- const header=(lines.shift()||'').split(',').map(s=>s.trim());
- if(!fields.every(field=>header.includes(field)) || new Set(header).size!==header.length)
-  throw Error('Cabeçalho incompatível com o CSV de sessão THERMA-2.');
- if(!lines.length)throw Error('Sessão sem registros.');
- const rows=lines.map(line=>{
-  const values=line.split(',');
-  if(values.length!==header.length)throw Error('Linha incompleta no CSV.');
-  return Object.fromEntries(header.map((key,i)=>[key,numeric(values[i])]));
- });
- const first=rows[0], identity=['session','lot','mode','simulated','k_c_per_v'];
- if(!Number.isInteger(first.session)||first.session<0 || ![0,1].includes(first.simulated) ||
-    !rows.every(row=>identity.every(key=>row[key]===first[key])))
-  throw Error('Identificação inconsistente no CSV.');
- let previous=-1;
- const baseline=rows.find(row=>row.phase===1 && row.vf_mv>0);
- const samples=rows.map(row=>{
-  if(row.elapsed_ms===null || row.elapsed_ms<0 || row.elapsed_ms<previous || ![1,2].includes(row.phase))
-   throw Error('Amostras com fase ou horário inválido.');
+let dataset=null;
+function parseReport(report) {
+ if(!report || !Number.isInteger(report.session_id) || report.session_id<=0 ||
+    !Number.isInteger(report.request_id) || report.request_id<0 ||
+    ![1,2,3].includes(report.mode) || typeof report.simulated!=='boolean' ||
+    !Array.isArray(report.samples) || !report.samples.length || report.samples.length>12000)
+  throw Error('Relatório sem identificação ou amostras válidas.');
+ const first={session:report.session_id,lot:report.lot_id,mode:report.mode,
+  simulated:report.simulated,k_c_per_v:report.k_c_per_v};
+ const optional=(value,label)=>{
+  if(value==null)return null;
+  if(!Number.isFinite(value))throw Error('Valor inválido em '+label+'.');
+  return value;
+ };
+ optional(first.k_c_per_v,'fator K');
+ let previous=-1, baseline=null;
+ const samples=report.samples.map(row=>{
+  if(!row || !Number.isInteger(row.elapsed_ms) || row.elapsed_ms<0 ||
+     row.elapsed_ms<previous || ![1,2].includes(row.phase))
+   throw Error('Amostra com fase ou horário inválido.');
   previous=row.elapsed_ms;
-  const vf=row.phase===1 && row.vf_mv>0?row.vf_mv:null;
+  const input=optional(row.vf_mv,'Vf');
+  const temp=optional(row.temp_tenths,'temperatura');
+  const current=optional(row.current_ua,'corrente');
+  const vf=row.phase===1 && input>0?input:null;
+  if(baseline===null && vf!==null)baseline=vf;
   return {
    t:row.elapsed_ms/1000,vf,
-   temp:row.temp_tenths===null?null:row.temp_tenths/10,
-   current:row.current_ua===null?null:row.current_ua/1000,
-   delta:first.mode===1 && first.k_c_per_v<0 && baseline && vf!==null?
-      first.k_c_per_v*(vf-baseline.vf_mv)/1000:null
+   temp:temp===null?null:temp/10,
+   current:current===null?null:current/1000,
+   delta:first.mode===1 && first.k_c_per_v<0 && baseline!==null && vf!==null?
+      first.k_c_per_v*(vf-baseline)/1000:null
   };
  });
- return {first,samples};
+ return {first,samples,request:report.request_id};
 }
 function plot(id,units,color){
  const canvas=el(id), scale=window.devicePixelRatio||1, w=canvas.clientWidth, h=190;
@@ -114,51 +109,47 @@ function draw(){
  plot('vf','mV','#087482');plot('temp','°C','#a34d20');
  plot('current','mA','#535b9b');plot('delta','Δ°C','#23704e');
 }
-function display(source,description,partial=false) {
- const result=parseCsv(source);
- dataset=result;original=source;
+function display(report) {
+ const result=parseReport(report);
+ dataset=result;
  const first=result.first;
- el('status').textContent=(first.simulated?'Dados simulados · ':'')+description+(partial?' · sessão sem conclusão confirmada':'');
- el('summary').textContent='Lote '+(first.lot??'—')+' · Sessão '+first.session+' · '+result.samples.length+' registros'+
+ el('status').textContent=first.simulated?'Relatório de ensaio simulado':'Relatório selecionado na IHM';
+ el('summary').textContent='Lote '+(first.lot??'—')+' · Ensaio '+first.session+' · '+result.samples.length+' registros'+
   (first.k_c_per_v<0?' · K '+fmt.format(first.k_c_per_v)+' °C/V':'');
- el('save').disabled=false;el('print').disabled=false;draw();
+ el('print').disabled=false;draw();
 }
-function failure(error){
- el('status').textContent=error.message+(dataset?' · Análise anterior mantida.':'');
-}
+let reading=false;
 async function read(){
- el('read').disabled=true;
+ if(reading)return;reading=true;el('read').disabled=true;
  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),3500);
- const get=async url=>{
-  const res=await fetch(url,{cache:'no-store',signal:controller.signal});
-  if(!res.ok)throw Error('Sessão indisponível no equipamento.');
-  return res;
- };
  try{
-  const state=await (await get('/api/session')).json();
-  const data=await (await get('/api/session.csv')).text();
-  const {first}=parseCsv(data);
-  if(first.session!==state.session || Boolean(first.simulated)!==state.simulated) throw Error('Sessão mudou. Leia novamente.');
-  display(data,'Recebido por Ethernet',![2,5].includes(state.outcome));
- }catch(e){failure(e.name==='AbortError'?Error('Sem resposta do equipamento.'):e);}
- finally{clearTimeout(timer);el('read').disabled=false;}
+  const res=await fetch('/api/report',{cache:'no-store',signal:controller.signal});
+  if(res.status===404)throw Error('Serviço de relatórios indisponível no equipamento.');
+  if(!res.ok)throw Error('Não foi possível ler o relatório do equipamento.');
+  const report=await res.json();
+  if(report.status==='idle'){
+   clearReport('Selecione um ensaio no histórico da IHM e toque em Gerar relatório.');
+  }else if(report.status==='unavailable'){
+   clearReport('Os dados do ensaio selecionado não estão disponíveis.');
+  }else if(report.status==='pending'){
+   clearReport('Preparando o relatório solicitado na IHM.');
+  }else if(report.status==='ready'){
+   if(dataset?.request!==report.request_id || dataset?.first.session!==report.session_id)display(report);
+   else el('status').textContent=dataset.first.simulated?'Relatório de ensaio simulado':'Relatório selecionado na IHM';
+  }else throw Error('Estado do relatório desconhecido.');
+ }catch(e){clearReport(e.name==='AbortError'?'Sem resposta do equipamento.':e.message);}
+ finally{clearTimeout(timer);el('read').disabled=false;reading=false;}
+}
+function clearReport(message){
+ dataset=null;
+ el('status').textContent=message;
+ el('summary').textContent='';
+ el('print').disabled=true;
+ draw();
 }
 el('read').addEventListener('click',read);
-el('file').addEventListener('change',async event=>{
- const file=event.target.files[0];if(!file)return;
- try{
-  if(file.size>2_000_000)throw Error('CSV excede 2 MB.');
-  display(await file.text(),file.name);
- }catch(e){failure(e);}finally{event.target.value='';}
-});
-el('save').addEventListener('click',()=>{
- if(!dataset)return;
- const url=URL.createObjectURL(new Blob([original],{type:'text/csv;charset=utf-8'}));
- const a=document.createElement('a');a.href=url;a.download='therma2-sessao-'+dataset.first.session+'.csv';a.click();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
-});
 el('print').addEventListener('click',()=>window.print());
 window.addEventListener('resize',draw);draw();
-if(location.protocol!=='file:')read();
+if(location.protocol!=='file:'){read();setInterval(()=>{if(!document.hidden)read();},5000);}
 </script>
 </html>

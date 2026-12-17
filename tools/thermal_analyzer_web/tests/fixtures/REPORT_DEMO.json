@@ -1,0 +1,39 @@
+{
+  "status": "ready",
+  "request_id": 1,
+  "session_id": 23,
+  "lot_id": 10,
+  "mode": 1,
+  "simulated": true,
+  "k_c_per_v": -500,
+  "samples": [
+    {
+      "elapsed_ms": 0,
+      "phase": 1,
+      "vf_mv": 600,
+      "temp_tenths": 250,
+      "current_ua": 2000
+    },
+    {
+      "elapsed_ms": 1000,
+      "phase": 2,
+      "vf_mv": null,
+      "temp_tenths": 450,
+      "current_ua": 758000
+    },
+    {
+      "elapsed_ms": 1010,
+      "phase": 1,
+      "vf_mv": 560,
+      "temp_tenths": 449,
+      "current_ua": 2000
+    },
+    {
+      "elapsed_ms": 1110,
+      "phase": 1,
+      "vf_mv": 570,
+      "temp_tenths": 430,
+      "current_ua": 2000
+    }
+  ]
+}
