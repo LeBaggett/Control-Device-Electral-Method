@@ -25,6 +25,10 @@ colunas `session,lot,mode,simulated,k_c_per_v,elapsed_ms,phase,vf_mv,temp_tenths
 Fases 1 e 2 são medição e aquecimento. O firmware H753 ainda deve ligar
 essas rotas ao LwIP e à sua sessão.
 
+O IP do equipamento é configurado na IHM. O navegador abre o Analyzer no
+endereço ativo do STM32 e usa rotas relativas. Consulte o
+[contrato Ethernet da IHM](../../fw/Control_Device_Electral_Method_MVP/Application/interfaces/NETWORK_IHM.md).
+
 Não depender de CDN para a operação básica. Testar equivalência numérica entre os cálculos portados e os exemplos do Analyzer. Nenhum estado do navegador deve comandar diretamente o instante de captura do ADC.
 
 ## Subpastas
