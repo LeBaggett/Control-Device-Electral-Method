@@ -8,7 +8,7 @@
 *{box-sizing:border-box}body{max-width:1060px;margin:auto;padding:28px 18px}
 h1{font-size:clamp(30px,5vw,46px);margin:6px 0}h2{font-size:17px;margin:0 0 10px}
 small,.muted{color:#49626f}nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
-button,label{font:inherit;border:1px solid #a4bdc6;background:#fff;color:inherit;border-radius:8px;padding:8px 12px}
+button,select{font:inherit;border:1px solid #a4bdc6;background:#fff;color:inherit;border-radius:8px;padding:8px 12px}
 button{cursor:pointer}button:disabled{opacity:.5;cursor:default}button.primary{background:#076471;color:white}
 #status{padding:12px;background:#dcecf0;border-radius:8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px}
@@ -18,10 +18,12 @@ canvas{display:block;width:100%;height:190px}
 </style>
 <header><small>INSTITUTO CAIS · THERMA-2</small><h1>Thermal Analyzer</h1><p class="muted">Caracterização térmica do DUT</p></header>
 <nav>
-<button class="primary" id="read">Atualizar relatório</button>
-<button id="print" disabled>Imprimir / PDF</button>
+<label for="history">Ensaio concluído</label>
+<select id="history" disabled><option value="">Selecione um ensaio</option></select>
+<button id="read">Atualizar histórico</button>
+<button id="print" disabled>Gerar relatório / PDF</button>
 </nav>
-<p id="status" role="status">Selecione um ensaio no histórico da IHM e toque em Gerar relatório.</p>
+<p id="status" role="status">Carregando ensaios concluídos.</p>
 <p id="summary" class="muted"></p>
 <div class="grid">
 <article><h2>Tensão direta Vf</h2><canvas id="vf" aria-label="Vf em milivolts"></canvas></article>
@@ -37,7 +39,7 @@ const fmt = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
 let dataset=null;
 function parseReport(report) {
  if(!report || !Number.isInteger(report.session_id) || report.session_id<=0 ||
-    !Number.isInteger(report.request_id) || report.request_id<0 ||
+    report.status!=='completed' ||
     ![1,2,3].includes(report.mode) || typeof report.simulated!=='boolean' ||
     !Array.isArray(report.samples) || !report.samples.length || report.samples.length>12000)
   throw Error('Relatório sem identificação ou amostras válidas.');
@@ -68,7 +70,7 @@ function parseReport(report) {
       first.k_c_per_v*(vf-baseline)/1000:null
   };
  });
- return {first,samples,request:report.request_id};
+ return {first,samples};
 }
 function plot(id,units,color){
  const canvas=el(id), scale=window.devicePixelRatio||1, w=canvas.clientWidth, h=190;
@@ -113,32 +115,59 @@ function display(report) {
  const result=parseReport(report);
  dataset=result;
  const first=result.first;
- el('status').textContent=first.simulated?'Relatório de ensaio simulado':'Relatório selecionado na IHM';
+ el('status').textContent=first.simulated?'Relatório de ensaio simulado':'Ensaio concluído';
  el('summary').textContent='Lote '+(first.lot??'—')+' · Ensaio '+first.session+' · '+result.samples.length+' registros'+
   (first.k_c_per_v<0?' · K '+fmt.format(first.k_c_per_v)+' °C/V':'');
  el('print').disabled=false;draw();
 }
-let reading=false;
-async function read(){
- if(reading)return;reading=true;el('read').disabled=true;
+let listBusy=false, selectionToken=0;
+async function getJson(url){
  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),3500);
  try{
-  const res=await fetch('/api/report',{cache:'no-store',signal:controller.signal});
-  if(res.status===404)throw Error('Serviço de relatórios indisponível no equipamento.');
-  if(!res.ok)throw Error('Não foi possível ler o relatório do equipamento.');
-  const report=await res.json();
-  if(report.status==='idle'){
-   clearReport('Selecione um ensaio no histórico da IHM e toque em Gerar relatório.');
-  }else if(report.status==='unavailable'){
-   clearReport('Os dados do ensaio selecionado não estão disponíveis.');
-  }else if(report.status==='pending'){
-   clearReport('Preparando o relatório solicitado na IHM.');
-  }else if(report.status==='ready'){
-   if(dataset?.request!==report.request_id || dataset?.first.session!==report.session_id)display(report);
-   else el('status').textContent=dataset.first.simulated?'Relatório de ensaio simulado':'Relatório selecionado na IHM';
-  }else throw Error('Estado do relatório desconhecido.');
- }catch(e){clearReport(e.name==='AbortError'?'Sem resposta do equipamento.':e.message);}
- finally{clearTimeout(timer);el('read').disabled=false;reading=false;}
+  const res=await fetch(url,{cache:'no-store',signal:controller.signal});
+  if(!res.ok)throw Error(res.status===404?'Registro concluído indisponível.':'Falha ao consultar o histórico.');
+  return await res.json();
+ }finally{clearTimeout(timer);}
+}
+async function listReports(){
+ if(listBusy)return;
+ listBusy=true;el('read').disabled=true;el('history').disabled=true;
+ ++selectionToken;
+ const dropdown=el('history'), remembered=dropdown.value;
+ clearReport('Carregando ensaios concluídos.');
+ try{
+  const data=await getJson('/api/reports');
+  if(!Array.isArray(data.reports))throw Error('Histórico inválido.');
+  const rows=data.reports.filter(row=>row && row.status==='completed' &&
+   Number.isInteger(row.session_id) && row.session_id>0);
+  dropdown.replaceChildren(new Option('Selecione um ensaio',''));
+  for(const row of rows){
+   const label=['Ensaio '+row.session_id,row.lot_id==null?'':'Lote '+row.lot_id,
+    row.completed_at||'',row.simulated?'Simulado':''].filter(Boolean).join(' · ');
+   dropdown.add(new Option(label,String(row.session_id)));
+  }
+  dropdown.disabled=!rows.length;
+  if(rows.some(row=>String(row.session_id)===remembered)){
+   dropdown.value=remembered;
+   await readReport();
+  }else clearReport(rows.length?'Selecione um ensaio para visualizar.':'Nenhum ensaio concluído disponível.');
+ }catch(error){
+  dropdown.replaceChildren(new Option('Histórico indisponível',''));
+  clearReport(error.name==='AbortError'?'Sem resposta do equipamento.':error.message);
+ }finally{el('read').disabled=false;listBusy=false;}
+}
+async function readReport(){
+ const id=Number(el('history').value), token=++selectionToken;
+ clearReport(id>0?'Carregando ensaio selecionado.':'Selecione um ensaio para visualizar.');
+ if(!Number.isInteger(id) || id<=0)return;
+ try{
+  const report=await getJson('/api/reports/'+id);
+  if(token!==selectionToken)return;
+  if(report.session_id!==id)throw Error('Identificador do relatório divergente.');
+  display(report);
+ }catch(error){
+  if(token===selectionToken)clearReport(error.name==='AbortError'?'Sem resposta do equipamento.':error.message);
+ }
 }
 function clearReport(message){
  dataset=null;
@@ -147,9 +176,10 @@ function clearReport(message){
  el('print').disabled=true;
  draw();
 }
-el('read').addEventListener('click',read);
+el('read').addEventListener('click',listReports);
+el('history').addEventListener('change',readReport);
 el('print').addEventListener('click',()=>window.print());
 window.addEventListener('resize',draw);draw();
-if(location.protocol!=='file:'){read();setInterval(()=>{if(!document.hidden)read();},5000);}
+if(location.protocol!=='file:')listReports();
 </script>
 </html>

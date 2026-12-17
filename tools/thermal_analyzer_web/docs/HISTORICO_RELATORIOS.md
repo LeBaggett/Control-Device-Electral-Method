@@ -1,51 +1,41 @@
-# Histórico da IHM e geração de relatórios
+# Histórico independente do Thermal Analyzer
 
-1. Na Delta, o operador abre **Histórico** e seleciona um ensaio pelo ID.
-2. A IHM mostra a prévia já guardada no histórico: lote, data, resultado,
-   duração e os valores resumidos que estavam disponíveis ao finalizar.
-3. **Gerar relatório** envia ao STM32 o ID do ensaio com uma confirmação
-   de pedido. O STM32 procura as amostras pelo ID.
-4. O Thermal Analyzer, aberto no IP ativo do equipamento, consulta o
-   pedido. Ao receber o relatório, exibe as curvas e a opção
-   **Imprimir / PDF**. O operador não precisa transferir CSV.
+O Analyzer consulta o catálogo de ensaios concluídos e a pessoa escolhe
+o ensaio no navegador. A seleção é local a cada página. O mesmo
+histórico da Delta pode continuar atendendo à operação local.
 
-## Propriedade dos dados
+O fluxo web é **Selecionar ensaio → visualizar curvas e resumo →
+Gerar relatório / PDF**. A prévia usa a impressão do navegador.
 
-A Delta mantém o índice e o resumo do histórico. Um relatório com curvas
-precisa também das amostras completas. O serviço do STM32 deve oferecer
-uma leitura por ID de ensaio. O contrato aceita qualquer armazenamento
-que preserve as amostras e a identificação do mesmo ensaio. Ainda é
-preciso decidir onde persistir essas amostras e implementar a retenção.
-O buffer em RAM da bancada guarda somente a sessão mais recente e perde
-seu conteúdo no reset. Se o ID continuar na IHM mas as amostras não
-estiverem disponíveis, o Analyzer deve informar isso. Não usar os dados
-da sessão atual no lugar de um ensaio antigo.
+## Publicação de ensaios
 
-## Contrato para a IHM
+O serviço de armazenamento publica o ensaio como `completed` depois
+que a rotina terminou com sucesso e metadados e amostras completos
+foram gravados. A publicação deve ser atômica em relação ao registro.
+Um ensaio em andamento, falho, cancelado ou incompleto fica fora do
+catálogo e também deve ser rejeitado na consulta direta por ID.
 
-| Offset | DOPSoft | Acesso | Campo |
-|---|---|---|---|
-| 131–132 | W40132–W40133 | RW | ID de ensaio de 32 bits, palavra baixa primeiro |
-| 133 | W40134 | RW | Sequência do pedido, escrita por último |
-| 134 | W40135 | R | Última sequência processada |
-| 135 | W40136 | R | 0 aguardando, 1 preparando, 2 disponível, 3 dados indisponíveis |
+Usuários e lotes continuam sob responsabilidade da IHM. Ao iniciar um
+ensaio, o STM32 captura a identificação do lote. O registro de relatório
+leva essa identificação junto com o ID da sessão e seus dados.
 
-Esses endereços são reservados para o firmware principal. A IHM só pede o
-relatório após a seleção e permite repetir a mesma sequência quando a
-resposta é perdida. Um pedido de relatório é leitura de histórico e
-não inicia nem interfere no ensaio.
+O armazenamento precisa reter as amostras históricas após reinicialização.
+O buffer da bancada guarda somente a sessão mais recente em RAM. A prévia
+local usa SQLite e registros simulados. A integração com o H753 ainda
+precisa definir e implementar o armazenamento persistente de produção.
 
 ## Contrato HTTP
 
-GET / serve o Analyzer. GET /api/report devolve estado do último pedido.
-O status pode ser `idle`, `pending`, `unavailable` ou `ready`.
-Em `ready`, devolver um snapshot do mesmo ensaio com:
-
-- `request_id`, `session_id`, `lot_id`, `mode` e `simulated`.
-- `k_c_per_v` assinado em °C/V ou nulo.
-- `samples` ordenadas por `elapsed_ms`, com `phase` (1 medição, 2 aquecimento),
+- GET / serve o Analyzer.
+- GET /api/reports devolve `{"reports":[...]}` apenas com registros
+  `completed`. Cada item inclui `session_id`, `lot_id`,
+  `completed_at`, `status` e `simulated`.
+- GET /api/reports/{session_id} devolve o relatório do ID solicitado
+  somente se estiver completo. Para ID inexistente ou não concluído,
+  responde 404. O conteúdo inclui os dados de catálogo, `mode`,
+  `k_c_per_v` assinado ou nulo e `samples` em ordem temporal.
+  Cada amostra tem `elapsed_ms`, `phase` (1 medição, 2 aquecimento),
   `vf_mv`, `temp_tenths` e `current_ua`. Grandezas ausentes são nulas.
 
-O navegador consulta a rota pela mesma origem da página. O H753 e o
-DOPSoft ainda precisam integrar o protocolo. A prévia local do Analyzer
-usa um pedido demonstrativo com dados identificados como simulados.
+Os pedidos usam a origem do Analyzer, no IP configurado no equipamento.
+Nenhum comando Modbus de seleção de relatório é necessário para o fluxo web.
