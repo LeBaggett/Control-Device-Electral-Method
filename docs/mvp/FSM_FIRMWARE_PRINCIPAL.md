@@ -19,6 +19,7 @@ stateDiagram-v2
     Repouso --> EmSessao: início aceito
     EmSessao --> Parando: término ou parada solicitada
     EmSessao --> Falha: falha crítica
+    EmSessao --> EmSessao: queda ou retorno da IHM ou Ethernet
     Parando --> Repouso: saídas seguras e resultado publicado
     Parando --> Falha: falha crítica na finalização
     Falha --> Repouso: reconhecer e causa resolvida
@@ -33,6 +34,29 @@ o início. Uma inicialização rejeitada devolve um motivo e preserva o estado.
 Uma falha durante a operação interrompe o processo, solicita estado seguro e
 registra o motivo. O reconhecimento de falha volta ao repouso quando a causa
 está resolvida. Um novo início sempre exige novo comando.
+
+## Operação durante perda de comunicação
+
+Um ensaio ou uma calibração já iniciados continuam localmente mesmo que
+a IHM e a Ethernet sejam desconectadas ao mesmo tempo. O STM32 registra
+a perda e o retorno das interfaces, mantém os parâmetros da sessão
+e publica o estado atual ao reconectar. Se a calibração chegar à revisão,
+o resultado aguarda a confirmação do operador com as saídas em estado seguro.
+
+Os intertravamentos são supervisionados conforme a fase ativa:
+
+| Recurso crítico | Condição de falha durante a fase que depende dele |
+|---|---|
+| Termopares | Leitura inválida ou vencida de um canal obrigatório, incluindo perda de comunicação com seu NOVUS |
+| Estufa | Falha detectada no acionamento, sobretemperatura ou patamar fora dos limites e prazos configurados |
+| ADCs | Erro de aquisição, amostra inválida ou ausência de dado válido no prazo exigido |
+| DACs | Erro na atualização da saída ou divergência detectável no circuito comandado |
+
+Uma falha crítica leva ao estado Falha e desabilita o aquecimento e a
+corrente aplicada ao DUT. A supervisão roda no STM32. A capacidade de
+detectar falhas físicas da estufa e dos DACs depende dos retornos
+disponíveis no hardware. O registro da sessão deve ser dimensionado para
+funcionar durante a desconexão e permitir a recuperação dos dados depois.
 
 ## Ensaio TSP
 
@@ -129,8 +153,8 @@ A IHM escreve os parâmetros no formulário Modbus e publica o comando por
 publica o identificador processado e o resultado do comando. Repetir a mesma
 sequência devolve o resultado anterior. Uma confirmação de recebimento é
 distinta da conclusão do ensaio. A parada tem prioridade sobre pedidos de
-início. A perda da IHM durante operação e a política de desligamento associada
-precisam ser definidas e testadas antes de habilitar potência.
+início. Ao reconectar, a IHM lê o estado e o último comando processado
+antes de habilitar novos comandos.
 
 Os nomes acima são um contrato lógico. Os endereços definitivos serão
 definidos na próxima etapa. Sugestão de primeira entrega: implementar o
