@@ -7,6 +7,7 @@
 #include "hmi_service.h"
 #include "adc_service.h"
 #include "source2.h"
+#include "procedure.h"
 int main(void) {
  /* Stage 1 uses I-cache only. D-cache deliberately OFF to isolate DMA issues.
   * DMA descriptors/RX pool/heap are still explicitly placed in dedicated SRAM1 regions.
@@ -15,10 +16,10 @@ int main(void) {
  bench_board_init();g_bench_debug.boot_stage=3;
  /* Load the optional DAC's zero command immediately after clocks, before
   * network initialization. Locked builds do not configure the DAC pin. */
- source2_init(HAL_GetTick());bench_net_init();n1040_init(HAL_GetTick());hmi_init(HAL_GetTick());adc_init();
+ source2_init(HAL_GetTick());procedure_init();adc_init();n1040_init(HAL_GetTick());hmi_init(HAL_GetTick());bench_net_init();
  uint32_t led_ms=HAL_GetTick(),green=0;
  for(;;){
-  source2_step(HAL_GetTick());adc_step(HAL_GetTick());bench_diag_step(HAL_GetTick());n1040_step(HAL_GetTick());hmi_step(HAL_GetTick());bench_net_step();uint32_t now=HAL_GetTick();
+  source2_step(HAL_GetTick());adc_step(HAL_GetTick());bench_diag_step(HAL_GetTick());n1040_step(HAL_GetTick());hmi_step(HAL_GetTick());procedure_step(HAL_GetTick());bench_net_step();uint32_t now=HAL_GetTick();
   if((uint32_t)(now-led_ms)>=BENCH_HEARTBEAT_MS){led_ms=now;green=!green;g_bench_debug.led_toggles++;}
   bench_board_leds(green,g_bench_debug.link_up,0);
  }

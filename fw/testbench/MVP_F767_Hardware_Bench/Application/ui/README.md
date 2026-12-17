@@ -6,7 +6,7 @@
 
 Dados inválidos/antigos não são apresentados como temperatura atual. Perda de comunicação com a placa limpa os cartões de medição e sinaliza indisponibilidade. A API e a página são somente leitura.
 
-`/api/source2` e o painel da fonte 2 exibem comandos calculados e bloqueios. A API HTTP permanece somente leitura, embora o canal Modbus agora aceite as duas escritas específicas.
+`/api/source2` e o painel da fonte 2 exibem comandos calculados e bloqueios. A API HTTP permanece somente leitura, embora o canal Modbus aceite escritas autorizadas de bancada e da sessão simulada.
 
 ## Tensão Vf no painel
 

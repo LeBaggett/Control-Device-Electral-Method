@@ -46,8 +46,8 @@ int main(void){
   g_n1040_debug.node[i].pv_tenths=i==1?-55:266;g_n1040_debug.node[i].last_pv_ms=990;
  }
  g_adc_debug.valid=1;g_adc_debug.mean_raw=4095;g_adc_debug.millivolts=3300;
- uint16_t r[64];hmi_register_snapshot(r,1000);
- assert(r[0]==0xca15 && r[1]==3 && r[4]==0x0107 && r[5]==3 && r[6]==2);
+ uint16_t r[HMI_REGISTER_COUNT];hmi_register_snapshot(r,1000);
+ assert(r[0]==0xca15 && r[1]==4 && r[4]==0x0107 && r[5]==3 && r[6]==2);
  assert(r[47]==1 && r[48]==4095 && r[51]==3300 && r[52]==1000);
  assert(r[10]==247 && r[11]==266 && r[12]==1 && r[16]==10);
  assert(r[20]==246 && mb_signed_word(r[21])==-55);
@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory(prefix='hmi-tests-') as td:
  (d/'pinout.h').write_text((root/'Application/board/pinout.h').read_text().replace('#include "stm32f7xx_hal.h"',''))
  exe=d/'test.exe'
  subprocess.run(['gcc','-std=c11','-Wall','-Wextra','-Werror','-I'+str(d),'-I'+str(root/'Application'),
-  str(d/'test.c'),str(d/'hmi_service.c'),str(root/'Application/source2.c'),str(root/'Application/modbus_slave.c'),str(root/'Application/modbus_read.c'),'-o',str(exe)],check=True)
+  str(d/'test.c'),str(d/'hmi_service.c'),str(root/'Application/procedure.c'),str(root/'Application/source2.c'),str(root/'Application/modbus_slave.c'),str(root/'Application/modbus_read.c'),'-o',str(exe)],check=True)
  result=json.loads(subprocess.check_output([str(exe)],text=True))
  assert result['readonly'] is False and result['address']==1 and result['baud']==9600
  assert result['tx_pin']=='PD1' and result['rx_pin']=='PD0'

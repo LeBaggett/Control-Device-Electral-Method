@@ -11,3 +11,5 @@ Executar ambos na raiz da bancada, com Python 3, GCC host e Node disponíveis. E
 - `run_source2_tests.py`: política e codec de escrita reais com DAC simulado, nas duas configurações; inclui limites, broadcast, timeout, reinicialização e falhas.
 
 - `run_voltage_ui_tests.py`: cartão de tensão real, formatação, validade, picos versus média, perda de comunicação e recuperação.
+
+run_procedure_tests.py verifica a sessão autônoma, a sequência Modbus, parada, falhas, calibrações e exportação CSV.

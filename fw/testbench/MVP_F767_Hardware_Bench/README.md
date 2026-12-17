@@ -5,6 +5,12 @@ firmware principal continua sendo a NUCLEO-H753ZI. Esta bancada mantém Ethernet
 NOVUS, IHM e ADC/DMA. Relés e aquecedor permanecem fora do teste. O DAC da fonte 2
 fica bloqueado na compilação e PA4 permanece sem configuração de saída.
 
+A versão 0.5.0 adiciona supervisor, ensaio TSP, calibração K e offset
+em modo simulado. Edite a pinagem, as opções de hardware e os parâmetros
+de bancada em [bench_config.h](Application/bench_config.h).
+O [contrato IHM](Application/CONTRATO_IHM.md) descreve sequência, registradores,
+estado, falhas e exportação da sessão por Ethernet.
+
 ## Ligações
 
 | Função | Pino do STM32 | Conector na F767ZI |
@@ -69,7 +75,7 @@ disponíveis em outro local, passe o diretório com hal/ e device/ a tools/build
   está em http://192.168.7.2/ e as rotas de diagnóstico são /api/status, /api/n1040,
   /api/hmi, /api/adc e /api/source2.
 - NOVUS em 115200, 8N1, endereços 247, 246 e 245. STM32 é o mestre.
-- Delta em 9600, 8N1, estação 1. O STM32 é o escravo e fornece o mesmo mapa 3.
+- Delta em 9600, 8N1, estação 1. O STM32 é o escravo e fornece o [mapa 4](Application/CONTRATO_IHM.md), com os 64 primeiros offsets preservados.
   O objeto Vf segue em W40052. O bloqueio da fonte 2 permanece ativo.
 - Teste Vf com uma tensão DC conhecida e medida entre PA6 e AGND. A conversão usa
   referência nominal de 3,3 V. Compare a leitura local com multímetro, sobretudo

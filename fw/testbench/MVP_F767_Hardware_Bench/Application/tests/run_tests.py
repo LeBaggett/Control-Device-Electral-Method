@@ -23,6 +23,8 @@ volatile source2_debug_t g_source2_debug;
 #include <string.h>
 int n1040_json(char *out,size_t cap){return snprintf(out,cap,"{}");}
 int source2_json(char *out,size_t cap){return snprintf(out,cap,"{}");}
+int procedure_csv(char *out,size_t capacity){return snprintf(out,capacity,"test");}
+int procedure_json(char *out,size_t capacity){return snprintf(out,capacity,"{}");}
 int adc_current_json(char *out,size_t capacity){return snprintf(out,capacity,"{}");}
 int adc_json(char *out,size_t cap){return snprintf(out,cap,"{}");}
 int hmi_json(char *out,size_t cap){return snprintf(out,cap,"{}");}

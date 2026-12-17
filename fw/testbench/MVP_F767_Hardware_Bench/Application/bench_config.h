@@ -1,6 +1,6 @@
 #ifndef BENCH_CONFIG_H
 #define BENCH_CONFIG_H
-#define BENCH_VERSION "0.4.5-f767-current"
+#define BENCH_VERSION "0.5.0-f767-fsm"
 #ifndef BENCH_CURRENT_ADC_ENABLED
 #define BENCH_CURRENT_ADC_ENABLED 0
 #endif
@@ -38,7 +38,7 @@
 #endif
 /* N1040i menu must match. Parity: 0 none, 1 even, 2 odd (8 data + 1 stop). */
 #define BENCH_N1040_ENABLED 1
-/* Separate IHM bus: Delta master -> STM slave, read-only bench map. */
+/* Delta is Modbus master. Map 4 includes the simulated procedure mailbox. */
 #define BENCH_HMI_ENABLED 1U
 #define BENCH_HMI_ADDRESS 1U
 #define BENCH_HMI_BAUD 9600U
@@ -99,4 +99,60 @@
 #if BENCH_POWER_ENABLED != 0
 #error "This bring-up firmware has no power-control implementation"
 #endif
+/* Simulated plant settings. Physical power remains locked on this target. */
+#define BENCH_SIM_SETTLE_MS 100U
+#define BENCH_SIM_CAPTURE_INTERVAL_MS 100U
+#define BENCH_SESSION_SAMPLES 32U
+#define BENCH_SIM_MAX_POINTS 16U
+#define BENCH_SIM_CAL_MIN_TENTHS 0
+#define BENCH_SIM_CAL_MAX_TENTHS 1200
+#define BENCH_SIM_AMBIENT_TENTHS 250
+#define BENCH_SIM_MAX_HEAT_S 120U
+#define BENCH_SIM_SOURCE1_STEP_MA 250U
+#define BENCH_SIM_SOURCE1_MAX_MA 1750U
+#define BENCH_SIM_MEASURE_UA 2000U
+
+/* Board pin assignments. GPIO symbols are expanded only in hardware files. */
+/* NUCLEO-F767ZI / MB1137, UM1974. LD1 PB0, LD2 PB7, LD3 PB14. */
+#define BENCH_LED_GREEN_PORT GPIOB
+#define BENCH_LED_GREEN_PIN GPIO_PIN_0
+#define BENCH_LED_YELLOW_PORT GPIOB
+#define BENCH_LED_YELLOW_PIN GPIO_PIN_7
+#define BENCH_LED_RED_PORT GPIOB
+#define BENCH_LED_RED_PIN GPIO_PIN_14
+#define BENCH_ETH_PA_PINS (GPIO_PIN_1|GPIO_PIN_2|GPIO_PIN_7)
+#define BENCH_ETH_PC_PINS (GPIO_PIN_1|GPIO_PIN_4|GPIO_PIN_5)
+#define BENCH_ETH_PG_PINS (GPIO_PIN_11|GPIO_PIN_13)
+#define BENCH_ETH_PB_PINS GPIO_PIN_13
+/* PD4 is reserved only for BENCH_RS485_MANUAL_DIRECTION=1.
+ * Automatic-direction modules use no DE/RE GPIO.
+ * USART2: independent of USART3/ST-LINK virtual COM and RMII pins.
+ * PD4 drives DE and /RE tied together: LOW=receive, HIGH=transmit. */
+#define BENCH_RS485_TX_PIN GPIO_PIN_5
+#define BENCH_RS485_RX_PIN GPIO_PIN_6
+#define BENCH_RS485_DIR_PORT GPIOD
+#define BENCH_RS485_DIR_PIN GPIO_PIN_4
+/* Actual IHM wiring confirmed 2026-11-27: PD1=TX, PD0=RX, AF8.
+ * Keep port, clock and diagnostic names together when remapping. */
+#define BENCH_HMI_PORT GPIOD
+#define BENCH_HMI_GPIO_CLOCK_ENABLE() __HAL_RCC_GPIOD_CLK_ENABLE()
+#define BENCH_HMI_TX_PIN GPIO_PIN_1
+#define BENCH_HMI_RX_PIN GPIO_PIN_0
+#define BENCH_HMI_TX_NAME "PD1"
+#define BENCH_HMI_RX_NAME "PD0"
+/* ADC1 input 6, single-ended: PA6. No front-end gain assumed. */
+#define BENCH_ADC_PORT GPIOA
+#define BENCH_ADC_PIN GPIO_PIN_6
+#define BENCH_ADC_CHANNEL ADC_CHANNEL_6
+#define BENCH_ADC_PIN_NAME "PA6"
+#define BENCH_ADC_GPIO_CLOCK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
+/* MAX471 output after voltage conditioning. CN9-1. */
+#define BENCH_CURRENT_PIN GPIO_PIN_3
+#define BENCH_CURRENT_CHANNEL ADC_CHANNEL_3
+/* Optional source 2 DAC only; relay/SELECT/heater pins are still undefined. */
+#define BENCH_SOURCE2_DAC_PORT GPIOA
+#define BENCH_SOURCE2_DAC_PIN GPIO_PIN_4
+#define BENCH_SOURCE2_DAC_CHANNEL DAC_CHANNEL_1
+#define BENCH_SOURCE2_DAC_NAME "PA4"
+#define BENCH_SOURCE2_DAC_GPIO_CLOCK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
 #endif
