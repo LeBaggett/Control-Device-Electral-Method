@@ -1,0 +1,134 @@
+# Máquinas de estados do firmware principal THERMA-2
+
+Proposta para a NUCLEO-H753ZI, baseada nas telas Testes e Calibração do mockup
+THERMA-2 V0.1. A Delta é a mestre Modbus RTU e inicia as trocas. O STM32 é o
+escravo nesse barramento e publica o estado real do equipamento. No outro
+barramento, o STM32 continua sendo o mestre dos três NOVUS.
+
+A IHM controla navegação, formulários e popups. A confirmação de um popup envia
+um comando ao STM32. O STM32 decide se pode executar, controla a rotina e
+mantém os intertravamentos. Trocar de tela não altera uma sessão em execução.
+
+## Supervisor do equipamento
+
+```mermaid
+stateDiagram-v2
+    [*] --> Boot
+    Boot --> Repouso: inicialização concluída
+    Boot --> Falha: falha crítica
+    Repouso --> EmSessao: início aceito
+    EmSessao --> Parando: término ou parada solicitada
+    EmSessao --> Falha: falha crítica
+    Parando --> Repouso: saídas seguras e resultado publicado
+    Parando --> Falha: falha crítica na finalização
+    Falha --> Repouso: reconhecer e causa resolvida
+
+    state "Em sessão" as EmSessao
+    state "Falha travada / saídas seguras" as Falha
+    state "Finalizar / colocar saídas em estado seguro" as Parando
+```
+
+Uma sessão por vez. O firmware congela lote, parâmetros e calibração ao aceitar
+o início. Uma inicialização rejeitada devolve um motivo e preserva o estado.
+Uma falha durante a operação interrompe o processo, solicita estado seguro e
+registra o motivo. O reconhecimento de falha volta ao repouso quando a causa
+está resolvida. Um novo início sempre exige novo comando.
+
+## Ensaio TSP
+
+```mermaid
+stateDiagram-v2
+    [*] --> Preparar
+    Preparar --> Referencia: circuito pronto
+    Referencia --> Aquecer: Vf inicial válido
+    Aquecer --> Comutar: condição de fim de aquecimento
+    Comutar --> Capturar: atraso definido pelo procedimento
+    Capturar --> Registrar: aquisição concluída
+    Registrar --> Capturar: próxima captura prevista
+    Registrar --> Finalizar: sequência encerrada
+    Finalizar --> [*]: disponibilizar dados
+```
+
+Em Preparar, validar lote, calibração por lote ou fator manual autorizado,
+fonte, corrente declarada, duração e disponibilidade das medições. Em Comutar,
+o STM32 define o instante zero do transiente. A captura usa timer/ADC/DMA e
+registra o tempo real de cada amostra. A IHM consulta fase, progresso, Vf e
+temperaturas. A supervisão de parada e falha se aplica a todas as fases.
+
+## Calibração elétrica do fator K
+
+```mermaid
+stateDiagram-v2
+    [*] --> Preparar
+    Preparar --> AjustarPatamar: parâmetros válidos
+    AjustarPatamar --> Estabilizar: alvo atingido
+    Estabilizar --> MedirVf: estabilidade mantida
+    Estabilizar --> AjustarPatamar: saiu da faixa
+    MedirVf --> RegistrarPonto: leitura válida
+    RegistrarPonto --> AjustarPatamar: próximo ponto
+    RegistrarPonto --> AjustarReta: último ponto
+    AjustarReta --> Revisar: ajuste válido e saídas seguras
+    AjustarReta --> Encerrar: ajuste inválido
+    Revisar --> Salvar: aceitar resultado
+    Revisar --> Encerrar: descartar resultado
+    Salvar --> Encerrar: gravação confirmada
+    Salvar --> Revisar: falha de gravação
+    Encerrar --> [*]
+```
+
+O aquecedor externo estabelece os patamares. O par registrado contém a
+temperatura válida e o Vf medido sob a condição elétrica definida para
+calibração. A revisão apresenta pontos, inclinação, R² e resíduo. O resultado
+só entra em vigor após confirmação de gravação. Uma parada durante a revisão
+descarta a proposta. Tempos, tolerâncias, limites e persistência devem ser
+definidos antes de habilitar a rotina com potência.
+
+O mockup exibe **dVf/dT em mV/°C**, enquanto o ensaio usa **dT/dVf em °C/V**.
+Se o ajuste for Vf em mV contra temperatura em °C, publicar a inclinação
+ajustada com sua unidade e obter o coeficiente do ensaio por
+`dT/dVf [°C/V] = 1000 / (dVf/dT [mV/°C])`. Exemplo: −2,148 mV/°C equivale a
+aproximadamente −465,55 °C/V. Validar o ajuste antes da inversão.
+A configuração manual precisa indicar explicitamente a unidade.
+
+## Calibração de sensor por offset
+
+```mermaid
+stateDiagram-v2
+    [*] --> CapturarLeitura
+    CapturarLeitura --> RevisarOffset: canal e leitura válidos
+    RevisarOffset --> Aplicar: aceitar
+    RevisarOffset --> [*]: descartar
+    Aplicar --> [*]: ajuste salvo
+    Aplicar --> RevisarOffset: falha de gravação
+```
+
+A IHM informa canal e referência. O STM32 calcula o novo offset como referência
+menos a leitura sem o offset anterior. O operador confere e confirma. A
+calibração de sensor fica disponível em repouso, com potência desabilitada,
+e não modifica o fator K de um lote.
+
+## Contrato IHM → firmware
+
+| Ação na IHM | Comando proposto | Retorno que a IHM consulta |
+|---|---|---|
+| Testes → Iniciar → confirmar | START_TSP | Aceito/rejeitado, estado, fase, progresso |
+| Testes → Interromper → confirmar | STOP | Parada em andamento, motivo e resultado |
+| Fator K → Iniciar calibração | START_K_CAL | Ponto, alvo, temperatura, Vf e fase |
+| Fator K → Aceitar e salvar no lote | ACCEPT_K | Resultado aceito e gravação confirmada |
+| Fator K → Descartar | DISCARD_K | Revisão encerrada |
+| Sensor → calcular/confirmar ajuste | PREVIEW_SENSOR_OFFSET / ACCEPT_SENSOR_OFFSET | Offset proposto ou confirmação |
+| Reconhecer falha | ACK_FAULT | Motivo vigente e condição de retorno |
+
+A IHM escreve os parâmetros no formulário Modbus e publica o comando por
+último com um identificador de sequência. O STM32 captura e valida o conjunto,
+publica o identificador processado e o resultado do comando. Repetir a mesma
+sequência devolve o resultado anterior. Uma confirmação de recebimento é
+distinta da conclusão do ensaio. A parada tem prioridade sobre pedidos de
+início. A perda da IHM durante operação e a política de desligamento associada
+precisam ser definidas e testadas antes de habilitar potência.
+
+Os nomes acima são um contrato lógico. Os endereços definitivos serão
+definidos na próxima etapa. Sugestão de primeira entrega: implementar o
+supervisor e o contrato com hardware simulado, integrar a tela Testes e
+conferir início, parada, repetição de comando e falha usando a bancada. Em
+seguida integrar captura, calibração e os acionamentos verificados.
