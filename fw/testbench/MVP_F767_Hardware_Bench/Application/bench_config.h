@@ -1,6 +1,18 @@
 #ifndef BENCH_CONFIG_H
 #define BENCH_CONFIG_H
-#define BENCH_VERSION "0.4.4-f767-bench"
+#define BENCH_VERSION "0.4.5-f767-current"
+#ifndef BENCH_CURRENT_ADC_ENABLED
+#define BENCH_CURRENT_ADC_ENABLED 0
+#endif
+#if BENCH_CURRENT_ADC_ENABLED != 0 && BENCH_CURRENT_ADC_ENABLED != 1
+#error "BENCH_CURRENT_ADC_ENABLED must be 0 or 1"
+#endif
+/* Set the calibrated OUT sensitivity and zero offset for each channel.
+ * Zero sensitivity leaves current unavailable while ADC diagnostics remain. */
+#define BENCH_CURRENT_MEASURE_UV_PER_A 0U
+#define BENCH_CURRENT_MEASURE_ZERO_UV 0U
+#define BENCH_CURRENT_HEAT_UV_PER_A 0U
+#define BENCH_CURRENT_HEAT_ZERO_UV 0U
 /* First circuit bring-up: keep locked until PA4 voltage is checked without DUT.
  * Override only for a deliberate electrical bench test; zero DAC is not a relay. */
 #ifndef BENCH_SOURCE2_DAC_UNLOCKED

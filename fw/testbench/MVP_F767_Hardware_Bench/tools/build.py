@@ -15,6 +15,7 @@ if not compiler:
 compiler=Path(compiler);build=root/'Build';build.mkdir(exist_ok=True)
 include=['Core/Inc','Application','Application/board','Application/ui','LWIP/Target','LWIP/App',vendor/'hal/Inc',vendor/'hal/Inc/Legacy',shared/'Drivers/CMSIS/Include',vendor/'device/Include',shared/'Drivers/BSP/Components/lan8742',shared/'Middlewares/Third_Party/LwIP/src/include']
 flags=['-mcpu=cortex-m7','-mthumb','-mfpu=fpv5-d16','-mfloat-abi=hard','-DSTM32F767xx','-DUSE_HAL_DRIVER','-Og','-g3','-ffunction-sections','-fdata-sections','-fno-common']+['-I'+str(root/p) for p in include]
+flags += ['-DBENCH_CURRENT_ADC_ENABLED='+os.environ.get('BENCH_CURRENT_ADC_ENABLED','0')]
 hal=['hal_dac','hal_dac_ex','hal_adc','hal_adc_ex','hal_tim','hal_tim_ex','hal','hal_cortex','hal_dma','hal_dma_ex','hal_eth','hal_flash','hal_flash_ex','hal_gpio','hal_pwr','hal_pwr_ex','hal_rcc','hal_rcc_ex','hal_uart','hal_uart_ex']
 sources=list((root/'Core/Src').glob('*.c'))+list((root/'Application').rglob('*.c'))+list((root/'LWIP').rglob('*.c'))
 sources=[p for p in sources if 'tests' not in p.parts]
