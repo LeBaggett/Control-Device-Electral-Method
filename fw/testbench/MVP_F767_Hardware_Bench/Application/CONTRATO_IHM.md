@@ -14,7 +14,8 @@ temperatura, tempos e corrente desta configuração são parâmetros de teste.
 ## Escrita e confirmação
 
 Use o endereço DOPSoft W40001 + offset. Os offsets 0 a 63 preservam o layout
-do mapa anterior. O offset 1 anuncia mapa 4 e o offset 2 versão 0x0501.
+do mapa anterior. O offset 1 anuncia mapa 4. O offset 2 reporta a versão
+do firmware (0x0502 para 0.5.2).
 A leitura aceita FC03/FC04 com até 64 palavras por requisição. A escrita
 aceita FC06 ou FC16 de uma única palavra nos offsets autorizados.
 

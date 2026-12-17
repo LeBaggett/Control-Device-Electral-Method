@@ -1,6 +1,7 @@
 #ifndef BENCH_CONFIG_H
 #define BENCH_CONFIG_H
-#define BENCH_VERSION "0.5.1-f767-power-sequence"
+#define BENCH_VERSION "0.5.2-f767-power-panel"
+#define BENCH_VERSION_WORD 0x0502U
 #ifndef BENCH_CURRENT_ADC_ENABLED
 #define BENCH_CURRENT_ADC_ENABLED 0
 #endif

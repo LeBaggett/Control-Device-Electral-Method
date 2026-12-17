@@ -303,9 +303,16 @@ int procedure_json(char *out,size_t capacity)
     int n=snprintf(out,capacity,
         "{\"simulated\":true,\"session\":%u,\"state\":%u,\"operation\":%u,"
         "\"outcome\":%u,\"fault\":%u,\"samples\":%u,\"k_candidate\":%d,"
-        "\"seq\":%u,\"reply\":%u,\"switch_elapsed_ms\":%lu}",
+        "\"seq\":%u,\"reply\":%u,\"switch_elapsed_ms\":%lu,"
+        "\"power\":{\"requested_source\":%u,\"selected_source\":%u,"
+        "\"requested_ma\":%u,\"relay_on\":%s,\"mosfet_heating\":%s,"
+        "\"dut_limit_tenths\":%d,\"source1_step_ma\":%u,\"source1_max_ma\":%u}}",
         p.session,p.state,p.operation,p.outcome,p.fault,p.count,p.candidate,
-        p.seq,p.reply,(unsigned long)(p.operation==TSP && p.count>=2?p.switched-p.started:0));
+        p.seq,p.reply,(unsigned long)(p.operation==TSP && p.count>=2?p.switched-p.started:0),
+        p.operation==TSP?p.active[2]:0,p.selected_source,
+        p.operation==TSP?p.active[3]:0,p.relay_on?"true":"false",
+        p.mosfet_heat?"true":"false",p.active_limit,
+        BENCH_SIM_SOURCE1_STEP_MA,BENCH_SIM_SOURCE1_MAX_MA);
     return n>=0 && (size_t)n<capacity?n:-1;
 }
 

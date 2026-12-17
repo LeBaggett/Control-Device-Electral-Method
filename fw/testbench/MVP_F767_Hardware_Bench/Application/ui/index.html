@@ -1,12 +1,30 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CAIS | Bancada F767</title>
 <style>:root{font-family:system-ui,sans-serif;color:#173344;background:#edf3f5}body{max-width:1050px;margin:auto;padding:32px 20px}header{display:flex;justify-content:space-between;align-items:center;gap:16px}small{color:#536976}h1{font-size:32px;margin:10px 0}h2{font-size:16px}#badge{border-radius:30px;background:#dbe5e9;padding:10px 18px}.online{background:#c4eee5!important;color:#095d4e}.offline{background:#ffe1dc!important;color:#923321}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:16px;margin:28px 0}.card,section{background:white;border:1px solid #d6e1e6;border-radius:16px;padding:22px}.value{font-size:30px;font-weight:650;margin-top:12px}.notice{border-left:4px solid #087f8c;padding:14px 18px;background:#e0f0f0;border-radius:5px;margin:24px 0}table{width:100%;border-collapse:collapse}td{padding:10px;border-bottom:1px solid #edf3f5}td:last-child{text-align:right;font-variant-numeric:tabular-nums}footer{margin:24px 0;color:#536976;font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}details{margin-top:18px}
 .voltage-card{margin:20px 0;border-left:4px solid #087f8c;padding:20px 22px;background:#fff}.voltage-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.voltage-card h2{margin:0;font-size:16px}.voltage-heading small{display:block;margin-top:5px;font-size:12px}.reading-status{font-size:12px;font-weight:600;padding:6px 10px;border-radius:20px;background:#e8eef1;color:#536976}.reading-status.good{background:#d7f2e7;color:#166249}.reading-status.warn{background:#fff0d0;color:#865b08}.reading-status.bad{background:#ffe1dc;color:#923321}.voltage-reading{display:flex;align-items:baseline;gap:7px;color:#087f8c;font-variant-numeric:tabular-nums}.voltage-number{font-size:26px;font-weight:650;line-height:1.2}.voltage-unit{font-size:17px;color:#536976}.voltage-meta{display:flex;gap:24px;flex-wrap:wrap;margin:14px 0}.voltage-meta small{display:block;font-size:12px}.voltage-meta strong{display:block;margin-top:4px;font-size:14px;font-variant-numeric:tabular-nums}.voltage-note{color:#536976;font-size:13px;line-height:1.5}.voltage-card.unavailable .voltage-reading{color:#8a9ba4}.voltage-card details{margin-top:12px}.voltage-card summary{cursor:pointer;color:#536976;font-size:12px}@media(max-width:500px){body{padding:20px 14px}.voltage-card{padding:18px}.voltage-heading{gap:12px}.voltage-number{font-size:24px}}
+#powerpanel{margin:20px 0}#powerpanel h2{margin-top:0}
+.power-grid{margin:16px 0;grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
+.power-grid .card{padding:14px 16px;border-radius:10px}
+.power-grid .value{font-size:22px;margin:6px 0}
+.power-grid p{font-size:13px;margin:6px 0;color:#536976}
+#powerpanel a{color:#086d78}#powerpanel a[hidden]{display:none}
 </style>
-<header><div><small>INSTITUTO CAIS / MVP</small><h1>Bancada F767</h1><small>Monitoramento de temperatura e tensão</small></div><span id="badge">Conectando</span></header>
-<div class="notice">Monitoramento das temperaturas e da tensão Vf.</div>
+<header><div><small>INSTITUTO CAIS / MVP</small><h1>Bancada F767</h1><small>Monitoramento de temperatura, tensão e corrente</small></div><span id="badge">Conectando</span></header>
+
 <section id="voltagecard" class="voltage-card unavailable" aria-labelledby="voltagetitle">
  <div class="voltage-heading"><div><h2 id="voltagetitle">Vf · tensão de entrada</h2><small>PA6 · média do bloco</small></div><div class="voltage-reading"><span id="adcvoltage" class="voltage-number">—</span><span class="voltage-unit">V</span></div><span id="adcstatus" class="reading-status" role="status">Aguardando leitura</span></div>
  <details><summary>Detalhes da aquisição</summary><p class="voltage-note" id="adcnote">Aguardando dados da entrada.</p><p class="voltage-note" id="adcrange">—</p><div class="voltage-meta"><div><small>Mínimo do bloco</small><strong id="adcmin">—</strong></div><div><small>Máximo do bloco</small><strong id="adcmax">—</strong></div><div><small>Última atualização</small><strong id="adcupdated">—</strong></div></div><pre id="adcraw">Aguardando ADC.</pre></details>
+</section>
+<section id="powerpanel" aria-labelledby="powertitle">
+ <div class="voltage-heading"><h2 id="powertitle">Fontes de corrente</h2><span id="powermode" class="reading-status" role="status">Aguardando estado</span></div>
+ <p id="powerstate" class="voltage-note">Aguardando sessão.</p>
+ <div class="grid power-grid">
+  <div class="card"><small>Fonte 1 · passos fixos</small><div class="value" id="source1request">—</div><p id="source1info">Corrente solicitada para a sessão.</p></div>
+  <div class="card"><small>Fonte 2 · corrente controlada</small><div class="value" id="source2request">—</div><p id="source2info">Aguardando diagnóstico do DAC.</p></div>
+  <div class="card"><small>MAX471 · corrente medida</small><div class="value" id="currentvalue">—</div><p id="currentinfo">Aguardando aquisição do PA3.</p></div>
+ </div>
+ <p id="poweroutputs" class="voltage-note">—</p>
+ <a id="sessioncsv" href="/api/session.csv" download="sessao-bancada.csv" hidden>Baixar amostras da sessão</a>
+ <details><summary>Diagnóstico das fontes e da sessão</summary><pre id="powerraw">—</pre></details>
 </section>
 <div class="grid"><div class="card"><small>Tempo ligado</small><div class="value" id="up">--</div></div><div class="card"><small>CPU</small><div class="value" id="cpu">--</div></div><div class="card"><small>Respostas recebidas nesta pagina</small><div class="value" id="received">0</div></div><div class="card"><small>Maior intervalo do superloop</small><div class="value" id="gap">--</div></div></div>
 <section><h2>Diagnostico de comunicacao</h2><table><tr><td>Versao</td><td id="version">--</td></tr><tr><td>Link Ethernet</td><td id="link">--</td></tr><tr><td>Mudancas de link</td><td id="changes">--</td></tr><tr><td>Quadros recebidos / transmitidos</td><td id="frames">--</td></tr><tr><td>Falhas de transmissao</td><td id="errors">--</td></tr><tr><td>Ultima resposta valida</td><td id="last">--</td></tr></table><details><summary>Dados completos da placa</summary><pre id="raw">Aguardando primeira resposta.</pre></details></section>
@@ -73,5 +91,64 @@ async function pollAdc(){const controller=new AbortController();const timer=setT
  finally{clearTimeout(timer);setTimeout(pollAdc,500);}}
 setInterval(()=>{if(adcLastResponse && Date.now()-adcLastResponse>2500){clearAdc('Leitura desatualizada');el('adcnote').textContent='Sem atualização recente. A tensão anterior não representa o estado atual.';}},500);
 pollAdc();
-</script><section><h2>Fonte 2 / DAC</h2><p>Comando nominal, sem telemetria de corrente. Rele de isolamento ainda nao implementado.</p><pre id="source2raw">Aguardando diagnostico.</pre></section>
-<script>async function pollSource2(){try{const r=await fetch('/api/source2',{cache:'no-store',signal:AbortSignal.timeout(2000)});if(!r.ok)throw Error(r.status);document.getElementById('source2raw').textContent=JSON.stringify(await r.json(),null,2);}catch(e){document.getElementById('source2raw').textContent='Fonte 2 indisponivel; nao usar valores antigos.';}finally{setTimeout(pollSource2,1000);}}pollSource2();</script></html>
+</script>
+<script>
+const sessionStates=['Repouso','Preparação','Vf inicial','Aquecimento','Comutação','Captura',
+ 'Estabilização','Medição de ponto','Revisão','Falha','Seleção da fonte','Acomodação do relé'];
+const sessionOutcomes=['Sem sessão','Em andamento','Concluído','Cancelado','Falhou','Aplicado em RAM','Descartado'];
+const sessionOperations=['','Ensaio TSP','Calibração K','Offset do sensor'];
+const sessionFaults={1:'termopar',2:'estufa',3:'ADC',4:'DAC',16:'buffer cheio',17:'ajuste inválido',18:'teto do DUT'};
+const currentFormat=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
+function displayPower(session,dac,current){
+ const p=session && session.power;
+ const mode=el('powermode');
+ mode.textContent=p?(session.simulated?'Sessão simulada':'Sessão física'):'Sessão indisponível';
+ mode.className='reading-status '+(p?(session.simulated?'warn':'good'):'bad');
+ el('powerstate').textContent=p?
+  [sessionOperations[session.operation],sessionStates[session.state]||'Fase desconhecida',
+   sessionOutcomes[session.outcome],session.fault?'Falha: '+(sessionFaults[session.fault]||session.fault):'']
+   .filter(Boolean).join(' · '):'Sem atualização do estado da sessão.';
+ const request=p && Number.isFinite(p.requested_ma)?currentFormat.format(p.requested_ma)+' mA':'—';
+ el('source1request').textContent=p?.requested_source===1?request:'—';
+ el('source2request').textContent=p?.requested_source===2?request:'—';
+ el('source1info').textContent=p && Number.isFinite(p.source1_step_ma) && Number.isFinite(p.source1_max_ma)?
+  'Passos de '+p.source1_step_ma+' mA, até '+p.source1_max_ma+' mA.':'Faixa indisponível.';
+ el('source2info').textContent=!dac?'Diagnóstico do DAC indisponível.':
+  dac.unlocked?'DAC '+(dac.enabled?'ativo':'desativado')+'; comando '+dac.command_mv_nominal+' mV.':'DAC físico bloqueado.';
+ el('poweroutputs').textContent=p?
+  'Fonte no seletor: '+(p.selected_source||'—')+
+  ' · Relé '+(session.simulated?'simulado':'comandado')+': '+(p.relay_on?'ligado':'desligado')+
+  ' · MOSFET: '+(p.mosfet_heating?'aquecimento':'medição')+
+  (p.dut_limit_tenths>0?' · Teto do DUT: '+currentFormat.format(p.dut_limit_tenths/10)+' °C':''):'—';
+ el('sessioncsv').hidden=!(p && session.samples>0);
+ el('currentvalue').textContent='—';
+ if(!current){el('currentinfo').textContent='Sem comunicação com a aquisição de corrente.';}
+ else if(!current.enabled){el('currentinfo').textContent='Aquisição do MAX471 desabilitada.';}
+ else if(!current.samples_valid){el('currentinfo').textContent='Aguardando amostras válidas.';}
+ else if(current.saturated){el('currentinfo').textContent='Entrada PA3 saturada.';}
+ else if(!Number.isFinite(current.ua)){
+  el('currentinfo').textContent=Number.isFinite(current.mv)?'PA3: '+current.mv+' mV · escala a aferir.':'Escala a aferir.';
+ }else{
+  el('currentvalue').textContent=currentFormat.format(current.ua/1000)+' mA';
+  el('currentinfo').textContent=current.phase==null?'Leitura do caminho comum, sem fase física associada.':'Leitura do caminho comum.';
+ }
+ el('powerraw').textContent=JSON.stringify({session,dac,current},null,2);
+}
+async function powerJson(path){
+ const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),2000);
+ try{
+  const r=await fetch(path,{cache:'no-store',signal:controller.signal});
+  if(!r.ok)throw Error(r.status);
+  return await r.json();
+ }catch(error){return null;}
+ finally{clearTimeout(timer);}
+}
+async function pollPower(){
+ try{
+  const data=await Promise.all(['/api/session','/api/source2','/api/current'].map(powerJson));
+  displayPower(...data);
+ }finally{setTimeout(pollPower,1000);}
+}
+pollPower();
+</script>
+</html>

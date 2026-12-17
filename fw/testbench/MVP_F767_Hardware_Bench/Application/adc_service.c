@@ -153,9 +153,12 @@ int adc_current_json(char *out,size_t capacity){
  current_microamps(ua,&shared_current,BENCH_CURRENT_UV_PER_A,BENCH_CURRENT_ZERO_UV);
  int n=snprintf(out,capacity,
   "{\"enabled\":true,\"samples_valid\":%s,\"sample_hz\":%u,"
-  "\"phase\":null,\"pin\":\"PA3\",\"raw\":%lu,\"mv\":%lu,\"ua\":%s}",
+  "\"phase\":null,\"pin\":\"PA3\",\"raw\":%lu,\"mv\":%lu,\"ua\":%s,"
+  "\"scale_uv_per_a\":%lu,\"zero_uv\":%lu,\"saturated\":%s}",
   g_adc_debug.valid?"true":"false",BENCH_ADC_SAMPLE_HZ,
-  (unsigned long)shared_current.mean,(unsigned long)shared_current.millivolts,ua);
+  (unsigned long)shared_current.mean,(unsigned long)shared_current.millivolts,ua,
+  (unsigned long)BENCH_CURRENT_UV_PER_A,(unsigned long)BENCH_CURRENT_ZERO_UV,
+  shared_current.maximum==4095U?"true":"false");
 #else
  int n=snprintf(out,capacity,"{\"enabled\":false}");
 #endif

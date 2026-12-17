@@ -5,11 +5,14 @@ firmware principal continua sendo a NUCLEO-H753ZI. Esta bancada mantém Ethernet
 NOVUS, IHM e ADC/DMA. Relés e aquecedor permanecem fora do teste. O DAC da fonte 2
 fica bloqueado na compilação e PA4 permanece sem configuração de saída.
 
-A versão 0.5.1 integra supervisor, ensaio TSP, calibração K e offset
+A versão 0.5.2 integra supervisor, ensaio TSP, calibração K e offset
 em modo simulado. Edite a pinagem, as opções de hardware e os parâmetros
 de bancada em [bench_config.h](Application/bench_config.h).
 O [contrato IHM](Application/CONTRATO_IHM.md) descreve sequência, registradores,
 estado, falhas e exportação da sessão por Ethernet.
+O painel web Fontes de corrente mostra o pedido da sessão, o seletor, o
+estado comandado do relé e do MOSFET e a leitura do MAX471. A operação
+segue pela IHM. Consulte a [documentação do painel](Application/ui/README.md).
 
 Planilhas de integração: [Pinout da shield F767/H753](PINOUT_SHIELD_F767_H753.xlsx) e
 [Endereços da IHM](ENDERECOS_IHM_MAPA4.xlsx).
@@ -112,7 +115,7 @@ disponíveis em outro local, passe o diretório com hal/ e device/ a tools/build
 
 ## Teste opcional de telemetria de corrente
 
-Na versão 0.4.5, habilite a aquisição com
+Habilite a aquisição com
 `$env:BENCH_CURRENT_ADC_ENABLED='1'` antes de executar o build. O padrão
 preserva a aquisição de Vf com um canal. Com a opção ativa, cada disparo
 do TIM2 adquire Vf em PA6 e o OUT do MAX471 em PA3 (CN9 pino 1). O MAX471

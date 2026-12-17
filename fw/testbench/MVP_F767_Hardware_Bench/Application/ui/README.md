@@ -2,11 +2,21 @@
 
 - `index.html`: interface e JavaScript, incluindo Ethernet e N1040i com explicações de falhas observadas. O navegador executa o JavaScript; não depende de CDN/internet.
 - `index_html.h`: resposta HTTP em bytes gerada por `tools/embed_web.py`. Atualizar pelo script e recompilar após alterar HTML.
-- `web_files.c`: integra `/`, `/index.html`, `/api/status` e `/api/n1040`, além de `/api/hmi` ao HTTPD LwIP. Cada resposta JSON recebe um snapshot próprio, liberado no fechamento da conexão.
+- `web_files.c`: integra a página, os diagnósticos e a exportação CSV ao HTTPD LwIP. Cada resposta de API tem um buffer próprio, liberado no fechamento da conexão.
 
 Dados inválidos/antigos não são apresentados como temperatura atual. Perda de comunicação com a placa limpa os cartões de medição e sinaliza indisponibilidade. A API e a página são somente leitura.
 
-`/api/source2` e o painel da fonte 2 exibem comandos calculados e bloqueios. A API HTTP permanece somente leitura, embora o canal Modbus aceite escritas autorizadas de bancada e da sessão simulada.
+O painel Fontes de corrente lê `/api/session`, `/api/source2` e
+`/api/current`. Exibe a fonte solicitada, a posição do seletor, o teto
+ativo, o estágio do ensaio e o estado comandado de relé e MOSFET. O
+indicador simulado vem do firmware. A leitura do MAX471 é independente
+do simulador e aparece em mA somente se a escala estiver configurada e
+o bloco for válido e não saturado. Sem escala, é exibida a tensão em PA3.
+Sem aquisição habilitada, o cartão informa isso em vez de exibir zero.
+Uma falha de rede limpa os dados da rota afetada.
+
+A IHM envia comandos pelo Modbus. A página consulta e exporta amostras
+da sessão por `/api/session.csv`.
 
 ## Tensão Vf no painel
 
