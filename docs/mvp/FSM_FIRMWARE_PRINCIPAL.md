@@ -50,19 +50,26 @@ a perda e o retorno das interfaces, mantém os parâmetros da sessão
 e publica o estado atual ao reconectar. Se a calibração chegar à revisão,
 o resultado aguarda a confirmação do operador com as saídas em estado seguro.
 
-Os intertravamentos são supervisionados conforme a fase ativa:
+Os intertravamentos são supervisionados conforme a fase ativa. Limite
+por fase é uma condição que precisa ser verdadeira naquela etapa.
+Durante aquecimento, por exemplo, a temperatura fica abaixo do teto
+definido para o DUT. Durante a medição, o ADC precisa entregar um Vf
+válido em tempo hábil. Os valores dependem do DUT e do circuito.
 
 | Recurso crítico | Condição de falha durante a fase que depende dele |
 |---|---|
 | Termopares | Leitura inválida ou vencida de um canal obrigatório, incluindo perda de comunicação com seu NOVUS |
-| Estufa | Falha detectada no acionamento, sobretemperatura ou patamar fora dos limites e prazos configurados |
+| Estufa | Sobretemperatura ou patamar fora dos limites e prazos configurados, observados pelo termopar de referência |
 | ADCs | Erro de aquisição, amostra inválida ou ausência de dado válido no prazo exigido |
 | DACs | Erro na atualização da saída ou divergência detectável no circuito comandado |
 
 Uma falha crítica leva ao estado Falha e desabilita o aquecimento e a
 corrente aplicada ao DUT. A supervisão roda no STM32. A capacidade de
 detectar falhas físicas da estufa e dos DACs depende dos retornos
-disponíveis no hardware. O registro da sessão deve ser dimensionado para
+disponíveis no hardware. A estufa inicialmente recebe comando analógico
+sem retorno próprio. O termopar de referência permite observar
+a resposta térmica e detectar que o patamar não foi atingido no prazo.
+O registro da sessão deve ser dimensionado para
 funcionar durante a desconexão e permitir a recuperação dos dados depois.
 
 ## Ensaio TSP
@@ -85,6 +92,14 @@ fonte, corrente declarada, duração e disponibilidade das medições. Em Comuta
 o STM32 define o instante zero do transiente. A captura usa timer/ADC/DMA e
 registra o tempo real de cada amostra. A IHM consulta fase, progresso, Vf e
 temperaturas. A supervisão de parada e falha se aplica a todas as fases.
+
+Temporização TSP é o intervalo entre a comutação para a corrente de
+medição e a primeira captura válida de Vf. A POC usa 30 µs como valor
+de referência para a espera após SELECT. No MVP, o valor e a cadência
+das capturas seguintes serão verificados no circuito real. O ADC de
+monitoramento da bancada usa 1 kS/s, ou 1 ms entre disparos. A captura
+transitória precisa de seu próprio disparo por hardware para medir nas
+primeiras dezenas de microssegundos.
 
 Um MAX471 no caminho comum mede a corrente que estiver selecionada. A FSM
 registra o instante da comutação e associa cada janela de leitura à fase de
@@ -162,6 +177,11 @@ sequência devolve o resultado anterior. Uma confirmação de recebimento é
 distinta da conclusão do ensaio. A parada tem prioridade sobre pedidos de
 início. Ao reconectar, a IHM lê o estado e o último comando processado
 antes de habilitar novos comandos.
+
+Usuários e lotes salvos persistem na IHM. No início, o STM32 recebe o
+lote, os parâmetros e a calibração selecionada, congela uma cópia em RAM
+e a usa durante a sessão. A retenção de resultados após perda de energia
+é uma decisão separada do cadastro da IHM.
 
 O mapa 4 da bancada atribui endereços ao contrato lógico e preserva os
 endpoints de leitura dos periféricos. Os testes de host exercitam início,
