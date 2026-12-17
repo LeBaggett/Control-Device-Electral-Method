@@ -38,17 +38,21 @@ int main(void)
     procedure_write(67,750,0);
     procedure_write(68,1,0);
     procedure_write(69,(uint16_t)-500,0);
+    assert(procedure_write(102,600,0)==0);
     send(1,2,10);
     assert(read_word(76)==1 && read_word(81)==1);
+    assert(procedure_write(102,300,15)==0 && read_word(103)==600);
     send(2,2,20); /* duplicate sequence cannot stop the run */
     assert(read_word(79)==1);
     run(20,4600); /* entire procedure with no IHM or Ethernet callbacks */
     assert(read_word(79)==2 && read_word(82)==32);
+    assert((read_word(104)&3U)==0);
     procedure_write(96,1,4600);
     assert(read_word(94)==2 && read_word(95)==1);
     char csv[2560];
     assert(procedure_csv(csv,sizeof(csv))>0 && strstr(csv,"23,")!=NULL);
 
+    assert(procedure_write(102,600,4700)==0);
     send(1,3,4700);
     procedure_write(97,3,4710);
     procedure_step(4710);
@@ -83,6 +87,10 @@ int main(void)
     assert(read_word(77)==8 && (int16_t)read_word(84)==12);
     send(7,13,6410);
     assert(read_word(79)==5);
+    assert(procedure_write(102,300,6500)==0);
+    send(1,14,6500);
+    run(6510,7200);
+    assert(read_word(77)==9 && read_word(80)==18 && (read_word(104)&3U)==0);
     return 0;
 }
 """

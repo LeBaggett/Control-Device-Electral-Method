@@ -27,7 +27,7 @@ size_t mb_slave_handle(const uint8_t *q,size_t n,uint8_t address,const uint16_t 
  }
  if(!exception){
   if(offset>=count || (offset!=58U && offset!=59U &&
-     !(offset>=64U && offset<=75U) && offset!=96U && offset!=97U))exception=2;
+     !(offset>=64U && offset<=75U) && offset!=96U && offset!=97U && offset!=102U))exception=2;
   else if(!writer)exception=1;
   else exception=writer(offset,value,now);
  }

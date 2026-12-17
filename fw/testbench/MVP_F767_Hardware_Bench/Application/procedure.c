@@ -5,13 +5,13 @@
 #include <string.h>
 
 enum { IDLE, PREPARE, BASELINE, HEAT, SWITCH, CAPTURE, STABILIZE,
-       MEASURE_POINT, REVIEW, FAULT };
+       MEASURE_POINT, REVIEW, FAULT, SELECT_SOURCE, WAIT_RELAY };
 enum { NONE, TSP, K_CAL, SENSOR };
 enum { START_TSP=1, STOP, START_K, ACCEPT_K, DISCARD_K,
        PREVIEW_SENSOR, ACCEPT_SENSOR, ACK_FAULT, DISCARD_SENSOR };
-enum { NO_REPLY, ACCEPTED, BAD_STATE, BAD_PARAMETERS, BAD_SEQUENCE };
+enum { NO_REPLY, ACCEPTED, BAD_STATE, BAD_PARAMETERS };
 enum { EMPTY, RUNNING, COMPLETE, CANCELLED, FAILED, SAVED, DISCARDED };
-enum { FORM=64, SEQUENCE=75, STATUS=76, SELECT_SAMPLE=96, FAULT_INPUT=97 };
+enum { FORM=64, SEQUENCE=75, STATUS=76, SELECT_SAMPLE=96, FAULT_INPUT=97, DUT_LIMIT=102 };
 typedef struct {
     uint32_t time_ms;
     uint16_t vf_mv;
@@ -24,6 +24,8 @@ static struct {
     uint16_t seq, reply, state, operation, outcome, fault, simulated_fault;
     uint16_t session, count, point, selected, saved_lot;
     uint16_t fit_r2,fit_residual_uv;
+    int16_t configured_limit,active_limit;
+    uint16_t selected_source,relay_on,mosfet_heat;
     int16_t candidate, saved_k, sensor_offsets[3];
     uint32_t since, started, switched;
     sample_t samples[BENCH_SESSION_SAMPLES];
@@ -42,6 +44,8 @@ void procedure_init(void)
 
 static void finish(uint16_t outcome,uint32_t now)
 {
+    p.mosfet_heat=0;
+    p.relay_on=0;
     p.outcome=outcome;
     enter(outcome==FAILED?FAULT:IDLE,now);
 }
@@ -61,6 +65,9 @@ static uint16_t start(uint16_t operation,uint32_t now)
     if(p.state!=IDLE)return BAD_STATE;
     if(p.simulated_fault)return BAD_STATE;
     const uint16_t *f=p.form;
+    if(operation!=SENSOR && (p.configured_limit<=BENCH_SIM_AMBIENT_TENTHS ||
+                            p.configured_limit>BENCH_DUT_MAX_LIMIT_TENTHS))
+        return BAD_PARAMETERS;
     if(operation==TSP){
         int16_t k=(int16_t)f[5];
         if(!k && p.saved_lot==f[1])k=p.saved_k;
@@ -72,7 +79,7 @@ static uint16_t start(uint16_t operation,uint32_t now)
         p.active[5]=(uint16_t)k;
     }else if(operation==K_CAL){
         if(!f[1] || (int16_t)f[6]<BENCH_SIM_CAL_MIN_TENTHS ||
-           (int16_t)f[7]>BENCH_SIM_CAL_MAX_TENTHS || f[8]==0 ||
+           (int16_t)f[7]>BENCH_SIM_CAL_MAX_TENTHS || (int16_t)f[7]>=p.configured_limit || f[8]==0 ||
            (int16_t)f[7]<=(int16_t)f[6])return BAD_PARAMETERS;
         unsigned span=(unsigned)((int16_t)f[7]-(int16_t)f[6]);
         if(span%f[8] || span/f[8]+1U<3U || span/f[8]+1U>BENCH_SIM_MAX_POINTS)
@@ -84,6 +91,7 @@ static uint16_t start(uint16_t operation,uint32_t now)
         memcpy(p.active,f,sizeof(p.active));
     }
     p.operation=operation;
+    p.active_limit=operation==SENSOR?0:p.configured_limit;
     p.outcome=RUNNING;
     ++p.session;
     p.count=p.point=p.fault=p.selected=0;
@@ -136,12 +144,17 @@ uint8_t procedure_write(uint16_t address,uint16_t value,uint32_t now)
     }
     if(address==SEQUENCE){
         if(value==p.seq)return 0;
-        if(value!=(uint16_t)(p.seq+1U))return BAD_SEQUENCE;
+        if(value!=(uint16_t)(p.seq+1U))return 3;
         p.seq=value;
         p.reply=command(p.form[0],now);
         return 0;
     }
     if(address==SELECT_SAMPLE){p.selected=value;return 0;}
+    if(address==DUT_LIMIT){
+        if((int16_t)value<=0 || (int16_t)value>BENCH_DUT_MAX_LIMIT_TENTHS)return 3;
+        p.configured_limit=(int16_t)value;
+        return 0;
+    }
     if(address==FAULT_INPUT){
         if(value>4)return 3;
         p.simulated_fault=value;
@@ -194,24 +207,47 @@ void procedure_step(uint32_t now)
     uint32_t age=now-p.since;
     switch(p.state){
     case PREPARE:
-        if(age<BENCH_SIM_SETTLE_MS)return;
+        if(age<(p.operation==TSP?BENCH_RELAY_OFF_SETTLE_MS:BENCH_SIM_SETTLE_MS))return;
         if(p.operation==SENSOR){
             p.candidate=(int16_t)p.active[10]-BENCH_SIM_AMBIENT_TENTHS;
             enter(REVIEW,now);
-        }else enter(p.operation==TSP?BASELINE:STABILIZE,now);
+        }else if(p.operation==TSP){
+            p.selected_source=p.active[2];
+            enter(SELECT_SOURCE,now);
+        }else enter(STABILIZE,now);
+        break;
+    case SELECT_SOURCE:
+        if(age<BENCH_SOURCE_SELECT_SETTLE_MS)return;
+        p.relay_on=1; /* simulated command; MOSFET remains in measurement */
+        enter(WAIT_RELAY,now);
+        break;
+    case WAIT_RELAY:
+        if(age>=BENCH_RELAY_ON_SETTLE_MS)enter(BASELINE,now);
         break;
     case BASELINE:
         sample(now,600,BENCH_SIM_AMBIENT_TENTHS,BENCH_SIM_MEASURE_UA,1);
-        if(p.state!=FAULT)enter(HEAT,now);
+        if(p.state!=FAULT){p.mosfet_heat=1;enter(HEAT,now);}
         break;
-    case HEAT:
-        if(age<(uint32_t)p.active[4]*1000U)return;
+    case HEAT:{
+        /* The test plant ramps by 20 °C over the requested heating time. */
+        uint32_t duration_ms=(uint32_t)p.active[4]*1000U;
+        uint32_t heating_ms=age<duration_ms?age:duration_ms;
+        uint32_t temperature=BENCH_SIM_AMBIENT_TENTHS+200U*heating_ms/duration_ms;
+        if(temperature>=(uint32_t)p.active_limit){
+            p.fault=18;
+            finish(FAILED,now);
+            return;
+        }
+        if(age<duration_ms)return;
         sample(now,0,BENCH_SIM_AMBIENT_TENTHS+200,(uint32_t)p.active[3]*1000U,2);
         p.switched=now;
+        p.mosfet_heat=0;
         if(p.state!=FAULT)enter(SWITCH,now);
         break;
+    }
     case SWITCH:
-        if(age>=BENCH_SIM_SETTLE_MS)enter(CAPTURE,now);
+        /* Tick resolution in simulation. Hardware needs a timer-triggered ADC. */
+        if(age>=(BENCH_TSP_FIRST_VF_DELAY_US+999U)/1000U)enter(CAPTURE,now);
         break;
     case CAPTURE:
         if(p.count>2 && age<BENCH_SIM_CAPTURE_INTERVAL_MS)return;
@@ -253,6 +289,9 @@ void procedure_snapshot(uint16_t *r)
     }
     r[SELECT_SAMPLE]=p.selected;r[FAULT_INPUT]=p.simulated_fault;
     r[98]=p.fit_r2;r[99]=p.fit_residual_uv;
+    r[DUT_LIMIT]=(uint16_t)p.configured_limit;
+    r[103]=(uint16_t)p.active_limit;
+    r[104]=(uint16_t)((p.relay_on?1U:0U)|(p.mosfet_heat?2U:0U)|(p.selected_source<<2));
     if(p.operation==TSP && p.count>=2){
         uint32_t elapsed=p.switched-p.started;
         r[100]=(uint16_t)elapsed;r[101]=(uint16_t)(elapsed>>16);

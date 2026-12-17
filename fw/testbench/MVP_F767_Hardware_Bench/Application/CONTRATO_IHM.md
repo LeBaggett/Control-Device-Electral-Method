@@ -6,7 +6,7 @@ ambas preserva a sessão. Na reconexão, leia o estado e a última sequência
 antes de liberar os comandos. Uma aprovação que dependa do operador
 aguarda no estado Revisão.
 
-A versão 0.5.0 executa o FSM com sinais e saídas simulados. O estágio
+A versão 0.5.1 executa o FSM com sinais e saídas simulados. O estágio
 de potência está bloqueado. Adquirir ADC, termopares e corrente reais
 pelas rotas de diagnóstico é independente do simulador. Parâmetros de
 temperatura, tempos e corrente desta configuração são parâmetros de teste.
@@ -14,12 +14,14 @@ temperatura, tempos e corrente desta configuração são parâmetros de teste.
 ## Escrita e confirmação
 
 Use o endereço DOPSoft W40001 + offset. Os offsets 0 a 63 preservam o layout
-do mapa anterior. O offset 1 anuncia mapa 4 e o offset 2 versão 0x0500.
+do mapa anterior. O offset 1 anuncia mapa 4 e o offset 2 versão 0x0501.
 A leitura aceita FC03/FC04 com até 64 palavras por requisição. A escrita
 aceita FC06 ou FC16 de uma única palavra nos offsets autorizados.
 
 1. Leia 75–87 para sincronizar o formulário e o estado.
-2. Configure os parâmetros e o código nos offsets 64–74.
+2. Configure os parâmetros e o código nos offsets 64–74. Para ensaio ou
+   calibração K, escreva o teto do lote no offset 102 (W40103) antes de
+   confirmar. Exemplo de escala: 85 °C corresponde a 850.
 3. Escreva o próximo número em 75 por último (sequência atual + 1, módulo 65536).
 4. Leia 75–79. A sequência reconhecida e o retorno indicam que o pedido foi
    processado. A conclusão do procedimento é indicada pelo resultado.
@@ -58,14 +60,19 @@ até aprovação, descarte ou parada.
 | 97 | RW | Injeção de falha da simulação: 0 limpar, 1 termopar, 2 estufa, 3 ADC, 4 DAC |
 | 98–99 | R | R² × 10000 e maior resíduo absoluto em µV |
 | 100–101 | R | Tempo da comutação relativo à sessão em ms, palavra baixa primeiro |
+| 102 | RW | Teto do lote cadastrado, em décimos de °C |
+| 103 | R | Teto aplicado, congelado no início da sessão |
+| 104 | R | Comandos simulados. Bit 0 relé de ativação, bit 1 MOSFET em aquecimento, bits 2–3 fonte |
 
 Comandos: 1 START_TSP, 2 STOP, 3 START_K, 4 ACCEPT_K, 5 DISCARD_K,
 6 PREVIEW_SENSOR_OFFSET, 7 ACCEPT_SENSOR_OFFSET, 8 ACK_FAULT,
 9 DISCARD_SENSOR_OFFSET.
 
 Estados: 0 repouso, 1 preparar, 2 Vf inicial, 3 aquecer, 4 comutar,
-5 capturar, 6 estabilizar, 7 medir ponto, 8 revisar, 9 falha.
-Falhas do FSM: 16 armazenamento da sessão esgotado, 17 ajuste inválido.
+5 capturar, 6 estabilizar, 7 medir ponto, 8 revisar, 9 falha,
+10 selecionar fonte, 11 aguardar acomodação do relé.
+Falhas do FSM: 16 armazenamento da sessão esgotado, 17 ajuste inválido,
+18 teto do DUT atingido.
 Falhas injetadas usam os códigos 1–4. Para reconhecer a falha, limpe a injeção
 e envie ACK_FAULT. Um novo início exige novo comando.
 

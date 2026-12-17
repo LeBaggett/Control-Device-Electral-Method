@@ -5,11 +5,28 @@ firmware principal continua sendo a NUCLEO-H753ZI. Esta bancada mantém Ethernet
 NOVUS, IHM e ADC/DMA. Relés e aquecedor permanecem fora do teste. O DAC da fonte 2
 fica bloqueado na compilação e PA4 permanece sem configuração de saída.
 
-A versão 0.5.0 adiciona supervisor, ensaio TSP, calibração K e offset
+A versão 0.5.1 integra supervisor, ensaio TSP, calibração K e offset
 em modo simulado. Edite a pinagem, as opções de hardware e os parâmetros
 de bancada em [bench_config.h](Application/bench_config.h).
 O [contrato IHM](Application/CONTRATO_IHM.md) descreve sequência, registradores,
 estado, falhas e exportação da sessão por Ethernet.
+
+Planilhas de integração: [Pinout F767](PINOUT_F767.xlsx) e
+[Endereços da IHM](ENDERECOS_IHM_MAPA4.xlsx).
+
+A sessão recebe da IHM o teto do DUT em W40103 antes da confirmação por
+sequência. O valor ativo fica congelado até o fim da sessão. Na sequência
+simulada, o relé de ativação fica aberto durante a seleção da fonte.
+O MOSFET começa em medição, passa para aquecimento após o Vf inicial
+e volta para medição antes da captura TSP. Parada, falha e fim retiram
+o comando de potência.
+
+Os tempos iniciais no header são 100 ms para abertura do relé de
+ativação, 100 ms após selecionar a fonte e 100 ms após ativá-la.
+O alvo inicial entre a comutação do MOSFET e a primeira captura é 30 µs,
+herdado da POC. O simulador arredonda essa espera ao tick de 1 ms.
+A captura física em microssegundos requer disparo de ADC por timer e
+verificação no circuito.
 
 ## Ligações
 
@@ -25,7 +42,7 @@ estado, falhas e exportação da sessão por Ethernet.
 | Seleção de resistores da fonte 1, bits 0 a 2 | PD11, PD12, PD13 | CN10 pinos 23, 21, 19 |
 | Comutação medição/aquecimento | PD14 | CN7 pino 16 (D10) |
 | Habilitação de corrente do DUT | PD15 | CN7 pino 18 (D9) |
-| Seleção da fonte 1/2 | PD10 | ST Morpho |
+| Seleção da fonte 1/2 | PD10 | CN12 pino 65 (ST Morpho) |
 | GND dos conversores | GND | CN9 pino 12 |
 | Retorno analógico | AGND | CN10 pino 3 |
 | Ethernet | PHY integrado LAN8742A | RJ45 CN14 |

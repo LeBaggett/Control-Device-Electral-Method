@@ -8,7 +8,7 @@
 | rs485_port.c/.h | USART2, DMA circular RX, direção, silêncio de frame e recuperação; g_rs485_debug |
 | modbus_slave.c/.h | Servidor de leitura FC03/04, limites, CRC, exceções e rejeição de escritas |
 | hmi_uart.c/.h | UART4 PD1/PD0, DMA1 Stream1 e eventos encaminhados pelos callbacks HAL compartilhados |
-| hmi_service.c/.h | Mapa 4 de 102 palavras, snapshots e diagnóstico da IHM; g_hmi_debug |
+| hmi_service.c/.h | Mapa 4 de 105 palavras, snapshots e diagnóstico da IHM; g_hmi_debug |
 | n1040.c/.h | Consultas alternadas de status/PV, round-robin, validade e JSON; g_n1040_debug |
 | board/ | Clock, LEDs e mapa central dos pinos |
 | ui/ | Página em Flash e integração HTTPD |

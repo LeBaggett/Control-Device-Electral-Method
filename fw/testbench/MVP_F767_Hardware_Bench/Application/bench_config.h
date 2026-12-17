@@ -1,6 +1,6 @@
 #ifndef BENCH_CONFIG_H
 #define BENCH_CONFIG_H
-#define BENCH_VERSION "0.5.0-f767-fsm"
+#define BENCH_VERSION "0.5.1-f767-power-sequence"
 #ifndef BENCH_CURRENT_ADC_ENABLED
 #define BENCH_CURRENT_ADC_ENABLED 0
 #endif
@@ -100,6 +100,13 @@
 #error "This bring-up firmware has no power-control implementation"
 #endif
 /* Simulated plant settings. Physical power remains locked on this target. */
+/* Initial timings for bring-up. Verify relay and MOSFET delays on the scope
+ * before using this profile for an electrical test. */
+#define BENCH_RELAY_OFF_SETTLE_MS 100U
+#define BENCH_SOURCE_SELECT_SETTLE_MS 100U
+#define BENCH_RELAY_ON_SETTLE_MS 100U
+#define BENCH_TSP_FIRST_VF_DELAY_US 30U
+#define BENCH_DUT_MAX_LIMIT_TENTHS 1500
 #define BENCH_SIM_SETTLE_MS 100U
 #define BENCH_SIM_CAPTURE_INTERVAL_MS 100U
 #define BENCH_SESSION_SAMPLES 32U

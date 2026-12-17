@@ -15,7 +15,7 @@ static uint16_t registers[HMI_REGISTER_COUNT];
 static uint16_t saturated_age(unsigned seen,uint32_t age){return !seen || age>65535U?65535U:(uint16_t)age;}
 void hmi_register_snapshot(uint16_t r[HMI_REGISTER_COUNT],uint32_t now){
  memset(r,0,HMI_REGISTER_COUNT*sizeof(*r));
- r[0]=0xca15;r[1]=4;r[2]=0x0500;r[3]=(uint16_t)(now/1000U);
+ r[0]=0xca15;r[1]=4;r[2]=0x0501;r[3]=(uint16_t)(now/1000U);
  r[4]=(uint16_t)(g_bench_debug.link_up?1U:0U);r[4]|=(uint16_t)(BENCH_SOURCE2_DAC_UNLOCKED?0U:0x0100U); /* Bit8 DAC locked; bit9 now clear (limited writes). */
  r[5]=(uint16_t)g_n1040_debug.count;r[7]=(uint16_t)g_rs485_debug.uart_errors;
  r[8]=(uint16_t)g_hmi_debug.requests;r[9]=(uint16_t)g_bench_debug.boot_stage;
@@ -68,7 +68,7 @@ void hmi_step(uint32_t now){
 }
 int hmi_json(char *out,size_t capacity){
  if(!out || !capacity)return -1;
- int n=snprintf(out,capacity,"{\"enabled\":%u,\"uart\":\"UART4\",\"tx_pin\":\"%s\",\"rx_pin\":\"%s\",\"baud\":%u,\"address\":%u,\"parity\":%u,\"readonly\":false,\"write_offsets\":[58,59],\"procedure_write_ranges\":[[64,75],[96,97]],\"map_version\":4,\"init_status\":%lu,\"requests\":%lu,\"responses\":%lu,\"exceptions\":%lu,\"crc_errors\":%lu,\"bad_frames\":%lu,\"ignored\":%lu,\"tx_failures\":%lu,\"last_request_ms\":%lu,\"rx_bytes\":%lu,\"uart_error\":%lu,\"uart_errors\":%lu,\"restarts\":%lu,\"tx_timeouts\":%lu}",
+ int n=snprintf(out,capacity,"{\"enabled\":%u,\"uart\":\"UART4\",\"tx_pin\":\"%s\",\"rx_pin\":\"%s\",\"baud\":%u,\"address\":%u,\"parity\":%u,\"readonly\":false,\"write_offsets\":[58,59],\"procedure_write_ranges\":[[64,75],[96,97],[102,102]],\"map_version\":4,\"init_status\":%lu,\"requests\":%lu,\"responses\":%lu,\"exceptions\":%lu,\"crc_errors\":%lu,\"bad_frames\":%lu,\"ignored\":%lu,\"tx_failures\":%lu,\"last_request_ms\":%lu,\"rx_bytes\":%lu,\"uart_error\":%lu,\"uart_errors\":%lu,\"restarts\":%lu,\"tx_timeouts\":%lu}",
  BENCH_HMI_ENABLED,BENCH_HMI_TX_NAME,BENCH_HMI_RX_NAME,BENCH_HMI_BAUD,BENCH_HMI_ADDRESS,BENCH_HMI_PARITY,
  (unsigned long)g_hmi_uart_debug.init_status,(unsigned long)g_hmi_debug.requests,
  (unsigned long)g_hmi_debug.responses,(unsigned long)g_hmi_debug.exceptions,
