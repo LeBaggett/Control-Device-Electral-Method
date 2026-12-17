@@ -11,7 +11,7 @@ de bancada em [bench_config.h](Application/bench_config.h).
 O [contrato IHM](Application/CONTRATO_IHM.md) descreve sequência, registradores,
 estado, falhas e exportação da sessão por Ethernet.
 
-Planilhas de integração: [Pinout F767](PINOUT_F767.xlsx) e
+Planilhas de integração: [Pinout da shield F767/H753](PINOUT_SHIELD_F767_H753.xlsx) e
 [Endereços da IHM](ENDERECOS_IHM_MAPA4.xlsx).
 
 A sessão recebe da IHM o teto do DUT em W40103 antes da confirmação por
