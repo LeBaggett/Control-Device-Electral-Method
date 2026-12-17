@@ -52,9 +52,10 @@ o resultado aguarda a confirmação do operador com as saídas em estado seguro.
 
 Os intertravamentos são supervisionados conforme a fase ativa. Limite
 por fase é uma condição que precisa ser verdadeira naquela etapa.
-Durante aquecimento, por exemplo, a temperatura fica abaixo do teto
-definido para o DUT. Durante a medição, o ADC precisa entregar um Vf
-válido em tempo hábil. Os valores dependem do DUT e do circuito.
+O operador cadastra na IHM o teto de temperatura do DUT. A IHM o envia
+junto ao lote e o STM32 congela o valor ao aceitar a sessão. Durante
+aquecimento, atingir o teto causa falha. Durante medição, o ADC precisa
+entregar um Vf válido em tempo hábil.
 
 | Recurso crítico | Condição de falha durante a fase que depende dele |
 |---|---|
@@ -100,6 +101,15 @@ das capturas seguintes serão verificados no circuito real. O ADC de
 monitoramento da bancada usa 1 kS/s, ou 1 ms entre disparos. A captura
 transitória precisa de seu próprio disparo por hardware para medir nas
 primeiras dezenas de microssegundos.
+
+A sequência preserva a comutação da POC e acrescenta o relé seletor da
+fonte. Abra o relé de ativação, aguarde, selecione a fonte 1 ou 2, aguarde
+a acomodação, mantenha o MOSFET em medição e só então ative a fonte.
+A fonte 1 seleciona resistores e a fonte 2 recebe comando analógico.
+Após acomodar a ativação, capture Vf inicial e comute o MOSFET para
+aquecimento. Ao medir, retorne o MOSFET à posição de medição e capture
+o Vf com a temporização local. Os tempos da bancada F767 ficam em
+`Application/bench_config.h` e são configuráveis.
 
 Um MAX471 no caminho comum mede a corrente que estiver selecionada. A FSM
 registra o instante da comutação e associa cada janela de leitura à fase de
