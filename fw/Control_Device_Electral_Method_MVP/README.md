@@ -4,6 +4,12 @@ Projeto novo para NUCLEO-H753ZI. Mantém as camadas da POC, com periféricos e c
 
 Estado: estrutura inicial criada em 26/10/2026.
 
+A interface web do firmware principal é o
+[Thermal Analyzer](../../tools/thermal_analyzer_web/README.md). Ele
+recebe os dados por Ethernet, apresenta curvas e exporta a sessão.
+A página de diagnósticos da bancada F767 pertence ao testbench.
+O H753 ainda precisa integrar as rotas HTTP e o serviço de sessões.
+
 ## Ordem de inicialização prevista
 
 Estado seguro dos atuadores → clocks/memória/cache → referência de tempo → aquisição → comunicação serial/Ethernet → aplicação. A ordem final será validada com o hardware; nenhum comando de rede deve energizar o DUT no boot.

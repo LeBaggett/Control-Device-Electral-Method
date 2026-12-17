@@ -2,13 +2,28 @@
 
 Nova interface acessada por Ethernet no navegador, mantendo as funções analíticas da aplicação Python como referência.
 
-Estado: estrutura inicial criada em 26/10/2026.
+O ponto de entrada é `public/index.html`. Abra o HTML no navegador para
+carregar um CSV de sessão local, ou sirva-o no próprio equipamento para
+ler uma sessão por Ethernet. A página funciona sem CDN.
+
+Esta primeira versão lê o CSV nativo de sessão do MVP e mostra Vf,
+temperatura, corrente e ΔT quando há K e Vf inicial válidos. Permite
+baixar o CSV e imprimir a análise ou salvar em PDF pelo navegador.
+Dados simulados são identificados. Os formatos legados, a regressão
+completa e os cálculos de resistência térmica do Analyzer Python
+ainda precisam de integração.
 
 ## Organização
 
 `src/domain` contém cálculos puros; `src/services` recebe dados do dispositivo; `src/state` mantém a sessão; `src/pages` e `src/components` apresentam telas e gráficos; `public` reúne recursos estáticos locais.
 
-Ainda não há framework, servidor ou bundle executável definido. A intenção é servir recursos estáticos pelo STM32; o navegador desenha gráficos e exporta relatórios. O Analyzer Python da POC permanece em `../thermal_analyzer`.
+O Analyzer Python da POC permanece em `../thermal_analyzer`. A página
+do firmware principal será servida em GET / e consulta GET /api/session
+e GET /api/session.csv na mesma origem. O endpoint JSON informa a sessão,
+o indicador `simulated` e o resultado `outcome`. O CSV fornece as
+colunas `session,lot,mode,simulated,k_c_per_v,elapsed_ms,phase,vf_mv,temp_tenths,current_ua`.
+Fases 1 e 2 são medição e aquecimento. O firmware H753 ainda deve ligar
+essas rotas ao LwIP e à sua sessão.
 
 Não depender de CDN para a operação básica. Testar equivalência numérica entre os cálculos portados e os exemplos do Analyzer. Nenhum estado do navegador deve comandar diretamente o instante de captura do ADC.
 

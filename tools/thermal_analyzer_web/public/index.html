@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THERMA-2 | Thermal Analyzer</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#173747;background:#edf3f5}
+*{box-sizing:border-box}body{max-width:1060px;margin:auto;padding:28px 18px}
+h1{font-size:clamp(30px,5vw,46px);margin:6px 0}h2{font-size:17px;margin:0 0 10px}
+small,.muted{color:#49626f}nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+button,label{font:inherit;border:1px solid #a4bdc6;background:#fff;color:inherit;border-radius:8px;padding:8px 12px}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}button.primary{background:#076471;color:white}
+#status{padding:12px;background:#dcecf0;border-radius:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px}
+article{background:white;border:1px solid #cedde2;border-radius:12px;padding:14px;break-inside:avoid}
+canvas{display:block;width:100%;height:190px}
+@media print{nav{display:none}body{background:white;padding:0}}
+</style>
+<header><small>INSTITUTO CAIS · THERMA-2</small><h1>Thermal Analyzer</h1><p class="muted">Caracterização térmica do DUT</p></header>
+<nav>
+<button class="primary" id="read">Ler sessão por Ethernet</button>
+<label>Selecionar CSV <input id="file" type="file" accept=".csv,text/csv"></label>
+<button id="save" disabled>Baixar CSV</button>
+<button id="print" disabled>Imprimir / PDF</button>
+</nav>
+<p id="status" role="status">Conecte ao equipamento ou abra um CSV de sessão.</p>
+<p id="summary" class="muted"></p>
+<div class="grid">
+<article><h2>Tensão direta Vf</h2><canvas id="vf" aria-label="Vf em milivolts"></canvas></article>
+<article><h2>Temperatura registrada</h2><canvas id="temp" aria-label="Temperatura em graus Celsius"></canvas></article>
+<article><h2>Corrente registrada</h2><canvas id="current" aria-label="Corrente em miliamperes"></canvas></article>
+<article><h2>Variação estimada de temperatura</h2><canvas id="delta" aria-label="Variação em graus Celsius"></canvas></article>
+</div>
+<p class="muted">ΔT = K × (Vf atual − Vf inicial), com K em °C/V e Vf em volts.</p>
+<script>
+'use strict';
+const el = key => document.getElementById(key);
+const fmt = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
+const fields = ['session','lot','mode','simulated','k_c_per_v','elapsed_ms','phase','vf_mv','temp_tenths','current_ua'];
+let dataset=null, original='';
+function numeric(value){
+ if(!value?.trim())return null;
+ const n=Number(value);
+ return Number.isFinite(n)?n:null;
+}
+function parseCsv(source) {
+ const lines=source.replace(/^\uFEFF/,'').split(/\r?\n/).filter(line=>line.trim());
+ const header=(lines.shift()||'').split(',').map(s=>s.trim());
+ if(!fields.every(field=>header.includes(field)) || new Set(header).size!==header.length)
+  throw Error('Cabeçalho incompatível com o CSV de sessão THERMA-2.');
+ if(!lines.length)throw Error('Sessão sem registros.');
+ const rows=lines.map(line=>{
+  const values=line.split(',');
+  if(values.length!==header.length)throw Error('Linha incompleta no CSV.');
+  return Object.fromEntries(header.map((key,i)=>[key,numeric(values[i])]));
+ });
+ const first=rows[0], identity=['session','lot','mode','simulated','k_c_per_v'];
+ if(!Number.isInteger(first.session)||first.session<0 || ![0,1].includes(first.simulated) ||
+    !rows.every(row=>identity.every(key=>row[key]===first[key])))
+  throw Error('Identificação inconsistente no CSV.');
+ let previous=-1;
+ const baseline=rows.find(row=>row.phase===1 && row.vf_mv>0);
+ const samples=rows.map(row=>{
+  if(row.elapsed_ms===null || row.elapsed_ms<0 || row.elapsed_ms<previous || ![1,2].includes(row.phase))
+   throw Error('Amostras com fase ou horário inválido.');
+  previous=row.elapsed_ms;
+  const vf=row.phase===1 && row.vf_mv>0?row.vf_mv:null;
+  return {
+   t:row.elapsed_ms/1000,vf,
+   temp:row.temp_tenths===null?null:row.temp_tenths/10,
+   current:row.current_ua===null?null:row.current_ua/1000,
+   delta:first.mode===1 && first.k_c_per_v<0 && baseline && vf!==null?
+      first.k_c_per_v*(vf-baseline.vf_mv)/1000:null
+  };
+ });
+ return {first,samples};
+}
+function plot(id,units,color){
+ const canvas=el(id), scale=window.devicePixelRatio||1, w=canvas.clientWidth, h=190;
+ if(!w)return;
+ canvas.width=w*scale; canvas.height=h*scale;
+ const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.font='12px system-ui';ctx.fillStyle='#49626f';
+ const points=dataset?.samples||[], values=points.filter(p=>Number.isFinite(p[id])).map(p=>p[id]);
+ if(!values.length){ctx.fillText('Sem dados para esta curva',12,22);return;}
+ let min=Infinity,max=-Infinity;
+ for(const v of values){min=Math.min(min,v);max=Math.max(max,v);}
+ const pad=(max-min)*.1||1, lo=min-pad, hi=max+pad;
+ const left=65,right=w-16,top=20,bottom=h-28;
+ const t0=points[0].t, duration=points.at(-1).t-t0||1;
+ ctx.fillText(units,4,12);
+ for(let i=0;i<=4;i++){
+  const y=top+(bottom-top)*i/4;
+  ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.strokeStyle='#dce6ea';ctx.stroke();
+  ctx.fillText(fmt.format(hi-(hi-lo)*i/4),3,y+4);
+ }
+ ctx.fillText(fmt.format(t0)+' s',left,h-8);
+ ctx.textAlign='right';ctx.fillText(fmt.format(points.at(-1).t)+' s',right,h-8);
+ const x=p=>left+(right-left)*(p.t-t0)/duration;
+ const y=p=>bottom-(bottom-top)*(p[id]-lo)/(hi-lo);
+ ctx.beginPath();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2;
+ let drawing=false;
+ for(const p of points){
+  if(!Number.isFinite(p[id])){drawing=false;continue;}
+  if(drawing)ctx.lineTo(x(p),y(p));else ctx.moveTo(x(p),y(p));
+  drawing=true;
+ }
+ ctx.stroke();
+ for(const p of points){
+  if(!Number.isFinite(p[id]))continue;
+  ctx.beginPath();ctx.arc(x(p),y(p),2.4,0,2*Math.PI);ctx.fill();
+ }
+}
+function draw(){
+ plot('vf','mV','#087482');plot('temp','°C','#a34d20');
+ plot('current','mA','#535b9b');plot('delta','Δ°C','#23704e');
+}
+function display(source,description,partial=false) {
+ const result=parseCsv(source);
+ dataset=result;original=source;
+ const first=result.first;
+ el('status').textContent=(first.simulated?'Dados simulados · ':'')+description+(partial?' · sessão sem conclusão confirmada':'');
+ el('summary').textContent='Lote '+(first.lot??'—')+' · Sessão '+first.session+' · '+result.samples.length+' registros'+
+  (first.k_c_per_v<0?' · K '+fmt.format(first.k_c_per_v)+' °C/V':'');
+ el('save').disabled=false;el('print').disabled=false;draw();
+}
+function failure(error){
+ el('status').textContent=error.message+(dataset?' · Análise anterior mantida.':'');
+}
+async function read(){
+ el('read').disabled=true;
+ const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),3500);
+ const get=async url=>{
+  const res=await fetch(url,{cache:'no-store',signal:controller.signal});
+  if(!res.ok)throw Error('Sessão indisponível no equipamento.');
+  return res;
+ };
+ try{
+  const state=await (await get('/api/session')).json();
+  const data=await (await get('/api/session.csv')).text();
+  const {first}=parseCsv(data);
+  if(first.session!==state.session || Boolean(first.simulated)!==state.simulated) throw Error('Sessão mudou. Leia novamente.');
+  display(data,'Recebido por Ethernet',![2,5].includes(state.outcome));
+ }catch(e){failure(e.name==='AbortError'?Error('Sem resposta do equipamento.'):e);}
+ finally{clearTimeout(timer);el('read').disabled=false;}
+}
+el('read').addEventListener('click',read);
+el('file').addEventListener('change',async event=>{
+ const file=event.target.files[0];if(!file)return;
+ try{
+  if(file.size>2_000_000)throw Error('CSV excede 2 MB.');
+  display(await file.text(),file.name);
+ }catch(e){failure(e);}finally{event.target.value='';}
+});
+el('save').addEventListener('click',()=>{
+ if(!dataset)return;
+ const url=URL.createObjectURL(new Blob([original],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='therma2-sessao-'+dataset.first.session+'.csv';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+el('print').addEventListener('click',()=>window.print());
+window.addEventListener('resize',draw);draw();
+if(location.protocol!=='file:')read();
+</script>
+</html>
