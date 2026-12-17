@@ -122,12 +122,17 @@ function display(report) {
 }
 let listBusy=false, selectionToken=0;
 async function getJson(url){
- const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),3500);
- try{
-  const res=await fetch(url,{cache:'no-store',signal:controller.signal});
-  if(!res.ok)throw Error(res.status===404?'Registro concluído indisponível.':'Falha ao consultar o histórico.');
-  return await res.json();
- }finally{clearTimeout(timer);}
+ for(let attempt=0;attempt<2;attempt++){
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),5500);
+  try{
+   const res=await fetch(url,{cache:'no-store',signal:controller.signal});
+   if(!res.ok)throw Error(res.status===404?'Registro concluído indisponível.':'Falha ao consultar o histórico.');
+   return await res.json();
+  }catch(error){
+   if(error.name!=='TypeError' && error.name!=='AbortError')throw error;
+   if(attempt===1)throw Error('Sem resposta do equipamento. Confira o túnel SSH e atualize o histórico.');
+  }finally{clearTimeout(timer);}
+ }
 }
 async function listReports(){
  if(listBusy)return;

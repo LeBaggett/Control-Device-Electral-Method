@@ -45,6 +45,9 @@
 #define HAL_DMA_MODULE_ENABLED
 /* #define HAL_DMA2D_MODULE_ENABLED  */
 #define HAL_ETH_MODULE_ENABLED
+/* Leave descriptor headroom for concurrent diagnostics and analyzer HTTP. */
+#define ETH_RX_DESC_CNT 8U
+#define ETH_TX_DESC_CNT 12U
 /* #define HAL_ETH_LEGACY_MODULE_ENABLED */
 /* #define HAL_EXTI_MODULE_ENABLED  */
 #define HAL_FLASH_MODULE_ENABLED

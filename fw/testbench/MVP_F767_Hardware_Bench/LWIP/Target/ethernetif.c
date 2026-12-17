@@ -41,7 +41,7 @@
 #define ETH_DMA_TRANSMIT_TIMEOUT                (20U)
 
 #define ETH_RX_BUFFER_SIZE            1536U
-#define ETH_RX_BUFFER_CNT             12U
+#define ETH_RX_BUFFER_CNT             16U
 #define ETH_TX_BUFFER_MAX             ((ETH_TX_DESC_CNT) * 2U)
 
 /* Private macro -------------------------------------------------------------*/
@@ -278,6 +278,7 @@ static err_t low_level_output(struct netif *netif, struct pbuf *p)
   TxConfig.pData = p;
 
   /* Own one reference until the DMA finishes; free in mainloop, not ISR. */
+  (void)HAL_ETH_ReleaseTxPacket(&EthHandle);
   pbuf_ref(p);
   if(HAL_ETH_Transmit_IT(&EthHandle, &TxConfig)!=HAL_OK) {
     pbuf_free(p);g_bench_debug.tx_failures++;return ERR_IF;

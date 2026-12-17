@@ -1,7 +1,7 @@
 #ifndef BENCH_CONFIG_H
 #define BENCH_CONFIG_H
-#define BENCH_VERSION "0.5.3-f767-report-demo"
-#define BENCH_VERSION_WORD 0x0503U
+#define BENCH_VERSION "0.5.4-f767-report-link"
+#define BENCH_VERSION_WORD 0x0504U
 #ifndef BENCH_CURRENT_ADC_ENABLED
 #define BENCH_CURRENT_ADC_ENABLED 0
 #endif
