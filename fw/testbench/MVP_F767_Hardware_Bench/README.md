@@ -133,6 +133,21 @@ verificação específica do hardware.
 
 Consulte as [notas sobre o MAX471](../../../docs/mvp/TELEMETRIA_MAX471.md).
 
+## Thermal Analyzer com ensaio de demonstração
+
+Em 0.5.3, a rota `/analyzer` apresenta o catálogo do Thermal Analyzer.
+O ensaio simulado **900001** (lote DEMO-01) vem gravado no firmware.
+Ele permanece disponível após reset e está separado das sessões que
+o FSM executa em RAM. Abra a rota, selecione o ensaio, confira as curvas
+e use **Gerar relatório / PDF**. O diagnóstico de bancada continua em /.
+
+O catálogo `/api/reports` e o detalhe `/api/reports/900001` usam os mesmos
+campos previstos para o Analyzer principal. A bancada só publica a
+amostra fictícia concluída, sem comandos de potência ou acesso à IHM.
+Para atualizar os recursos embarcados, execute `python tools/embed_web.py`
+antes de compilar. A página de demonstração é uma cópia do Analyzer
+principal para este teste.
+
 ## Verificação nesta placa
 
 O binário 0.4.4-f767-bench foi gravado e verificado via ST-LINK. Após o reset,

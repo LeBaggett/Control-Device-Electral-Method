@@ -7,6 +7,7 @@
 #include "source2.h"
 #include "procedure.h"
 #include "index_html.h"
+#include "analyzer_http.h"
 #include <stdio.h>
 #include <string.h>
 int fs_open_custom(struct fs_file *file,const char *name) {
@@ -14,6 +15,15 @@ int fs_open_custom(struct fs_file *file,const char *name) {
  if(strcmp(name,"/index.html")==0 || strcmp(name,"/")==0) {
   g_bench_debug.http_requests++;
   file->data=(const char *)bench_index_http;file->len=sizeof(bench_index_http);
+ } else if(strcmp(name,"/analyzer")==0) {
+  g_bench_debug.http_requests++;
+  file->data=(const char *)bench_analyzer_http;file->len=sizeof(bench_analyzer_http);
+ } else if(strcmp(name,"/api/reports")==0) {
+  g_bench_debug.http_requests++;
+  file->data=(const char *)bench_reports_http;file->len=sizeof(bench_reports_http);
+ } else if(strcmp(name,BENCH_REPORT_DEMO_PATH)==0) {
+  g_bench_debug.http_requests++;
+  file->data=(const char *)bench_report_demo_http;file->len=sizeof(bench_report_demo_http);
  } else if((strcmp(name,"/api/status")==0 || strcmp(name,"/api/n1040")==0 || strcmp(name,"/api/hmi")==0 || strcmp(name,"/api/adc")==0 || strcmp(name,"/api/source2")==0 || strcmp(name,"/api/current")==0 || strcmp(name,"/api/session")==0 || strcmp(name,"/api/session.csv")==0)) {
   g_bench_debug.http_requests++;
   const int csv=strcmp(name,"/api/session.csv")==0;
