@@ -55,6 +55,11 @@ o STM32 define o instante zero do transiente. A captura usa timer/ADC/DMA e
 registra o tempo real de cada amostra. A IHM consulta fase, progresso, Vf e
 temperaturas. A supervisão de parada e falha se aplica a todas as fases.
 
+Um MAX471 no caminho comum mede a corrente que estiver selecionada. A FSM
+registra o instante da comutação e associa cada janela de leitura à fase de
+medição ou aquecimento. Durante a transição e o tempo de acomodação, as
+amostras de corrente ficam fora das médias de ambas as fases.
+
 ## Calibração elétrica do fator K
 
 ```mermaid

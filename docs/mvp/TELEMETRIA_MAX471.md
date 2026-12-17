@@ -16,9 +16,10 @@ cerca de 0,806 mV por código. O segundo sinal ocuparia cerca de dois a
 três códigos. Esses valores são exemplos, pois a corrente e o circuito
 de cada faixa no MVP ainda precisam ser confirmados.
 
-Se houver dois sensores, cada entrada deve ter sua própria escala e
-offset. Se houver um sensor no caminho comum, a aplicação deve identificar
-a fase ativa e registrar a corrente com o timestamp. A avaliação em baixa
+O MVP usa um MAX471 no caminho comum. A corrente de medição e a de
+aquecimento são comutadas. A aplicação identifica a fase pela comutação
+e registra a corrente com o timestamp. Blocos que atravessam a comutação
+ou o tempo de acomodação ficam fora das médias de cada fase. A avaliação em baixa
 corrente deve medir ruído, offset e repetibilidade antes de usar a leitura
 no cálculo do ensaio. O projeto prevê registrar corrente medida junto à
 corrente de comando, com unidade, validade e identificação da fase.
