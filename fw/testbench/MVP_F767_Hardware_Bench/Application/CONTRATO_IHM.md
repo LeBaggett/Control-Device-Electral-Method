@@ -75,7 +75,11 @@ GET /api/session devolve o estado atual em JSON. GET /api/session.csv exporta
 as amostras da sessão em RAM, com timestamps e fase. Cada linha indica
 simulação. A sessão sobrevive à desconexão enquanto a placa permanecer
 alimentada e é substituída ao iniciar uma nova sessão. O K aceito fica
-associado a um lote em RAM e o offset aceito fica em RAM por canal.
+associado a um lote em RAM e o offset aceito fica em RAM por canal. A
+IHM mantém os usuários e lotes salvos. Para persistir o K por lote, a
+IHM salva o valor aceito junto ao cadastro e reenvia o valor com o lote
+quando iniciar uma sessão posterior. O STM32 mantém uma cópia ativa
+durante toda a sessão, inclusive durante desconexões.
 
 A versão de potência requer o circuito de acionamento e seus retornos, o
 perfil de captura TSP, limites por fase, intertravamentos e armazenamento

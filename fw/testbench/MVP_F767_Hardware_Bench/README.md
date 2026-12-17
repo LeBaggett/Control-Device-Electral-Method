@@ -21,6 +21,11 @@ estado, falhas e exportação da sessão por Ethernet.
 | IHM RX do STM32 | PD0, UART4 AF8 | CN9 pino 25 |
 | Vf | PA6, ADC1 canal 6 | CN7 pino 12 (D12) |
 | DAC da fonte 2, reservado | PA4, DAC canal 1 | CN7 pino 17 (D24) |
+| DAC da estufa, reservado | PA5, DAC canal 2 | CN7 pino 10 (D13) |
+| Seleção de resistores da fonte 1, bits 0 a 2 | PD11, PD12, PD13 | CN10 pinos 23, 21, 19 |
+| Comutação medição/aquecimento | PD14 | CN7 pino 16 (D10) |
+| Habilitação de corrente do DUT | PD15 | CN7 pino 18 (D9) |
+| Seleção da fonte 1/2 | PD10 | ST Morpho |
 | GND dos conversores | GND | CN9 pino 12 |
 | Retorno analógico | AGND | CN10 pino 3 |
 | Ethernet | PHY integrado LAN8742A | RJ45 CN14 |
@@ -29,6 +34,12 @@ estado, falhas e exportação da sessão por Ethernet.
 TX e RX na tabela são vistos pelo STM32. Use os conversores de direção automática
 e confira os níveis no lado TTL. PD4 fica sem conexão no modo automático.
 Os LEDs são LD1 verde PB0, LD2 azul PB7 para link e LD3 vermelho PB14.
+
+PD10–PD15 são reservas de pinagem do estágio de potência. Os níveis ativos,
+a combinação de resistores para cada passo e a escala analógica da
+estufa serão definidos pelo circuito. A estufa recebe comando analógico
+sem retorno dedicado. O controle deve usar a temperatura do termopar de
+referência. As reservas permanecem sem acionamento nesta bancada.
 
 O RMII usa PA1, PA2, PA7, PC1, PC4, PC5, PG11, PG13 e PB13. Deixe JP6 e JP7
 na posição de Ethernet e mantenha PA7/PB13 livres de outras funções.

@@ -149,10 +149,25 @@
 /* MAX471 output after voltage conditioning. CN9-1. */
 #define BENCH_CURRENT_PIN GPIO_PIN_3
 #define BENCH_CURRENT_CHANNEL ADC_CHANNEL_3
-/* Optional source 2 DAC only; relay/SELECT/heater pins are still undefined. */
+/* Source 2 analog command, reserved with the bench DAC lock active. */
 #define BENCH_SOURCE2_DAC_PORT GPIOA
 #define BENCH_SOURCE2_DAC_PIN GPIO_PIN_4
 #define BENCH_SOURCE2_DAC_CHANNEL DAC_CHANNEL_1
 #define BENCH_SOURCE2_DAC_NAME "PA4"
 #define BENCH_SOURCE2_DAC_GPIO_CLOCK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
+
+/* Proposed actuator header bank. The locked bench leaves these pins idle.
+ * Match the resistor combinations and active levels to the power board. */
+#define BENCH_ACTUATOR_PORT GPIOD
+#define BENCH_SOURCE1_STEP_BIT0_PIN GPIO_PIN_11
+#define BENCH_SOURCE1_STEP_BIT1_PIN GPIO_PIN_12
+#define BENCH_SOURCE1_STEP_BIT2_PIN GPIO_PIN_13
+#define BENCH_CURRENT_SELECT_PIN GPIO_PIN_14
+#define BENCH_DUT_ENABLE_PIN GPIO_PIN_15
+#define BENCH_SOURCE_SELECT_PIN GPIO_PIN_10
+
+/* Oven command reservation. Scaling/interface circuit to be confirmed. */
+#define BENCH_OVEN_DAC_PORT GPIOA
+#define BENCH_OVEN_DAC_PIN GPIO_PIN_5
+#define BENCH_OVEN_DAC_CHANNEL DAC_CHANNEL_2
 #endif
