@@ -5,6 +5,13 @@ THERMA-2 V0.1. A Delta é a mestre Modbus RTU e inicia as trocas. O STM32 é o
 escravo nesse barramento e publica o estado real do equipamento. No outro
 barramento, o STM32 continua sendo o mestre dos três NOVUS.
 
+A branch `bench-nucleo-f767zi` integra a versão de bancada do supervisor,
+TSP, calibração do fator K e offset de sensor. O contrato de registradores
+está em `fw/testbench/MVP_F767_Hardware_Bench/Application/CONTRATO_IHM.md`
+nessa branch. A versão de bancada usa sinais simulados, registra a sessão
+em RAM e mantém a potência bloqueada. A integração do hardware de potência
+e da aquisição temporal definitiva é a etapa seguinte para o H753.
+
 A IHM controla navegação, formulários e popups. A confirmação de um popup envia
 um comando ao STM32. O STM32 decide se pode executar, controla a rotina e
 mantém os intertravamentos. Trocar de tela não altera uma sessão em execução.
@@ -156,8 +163,8 @@ distinta da conclusão do ensaio. A parada tem prioridade sobre pedidos de
 início. Ao reconectar, a IHM lê o estado e o último comando processado
 antes de habilitar novos comandos.
 
-Os nomes acima são um contrato lógico. Os endereços definitivos serão
-definidos na próxima etapa. Sugestão de primeira entrega: implementar o
-supervisor e o contrato com hardware simulado, integrar a tela Testes e
-conferir início, parada, repetição de comando e falha usando a bancada. Em
-seguida integrar captura, calibração e os acionamentos verificados.
+O mapa 4 da bancada atribui endereços ao contrato lógico e preserva os
+endpoints de leitura dos periféricos. Os testes de host exercitam início,
+parada, repetição de comando, execução sem interfaces e recuperação de
+falha. Para fechar a integração de potência, faltam o mapa dos atuadores,
+polaridades, limites por fase, temporização de captura e persistência.
