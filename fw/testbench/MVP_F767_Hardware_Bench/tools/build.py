@@ -19,7 +19,7 @@ build=(root.parents[1]/target if production else root)/'Build'
 build.mkdir(exist_ok=True)
 include=['Core/Inc','Application','Application/board','Application/ui','LWIP/Target','LWIP/App',vendor/'hal/Inc',vendor/'hal/Inc/Legacy',shared/'Drivers/CMSIS/Include',vendor/'device/Include',shared/'Drivers/BSP/Components/lan8742',shared/'Middlewares/Third_Party/LwIP/src/include']
 flags=['-mcpu=cortex-m7','-mthumb','-mfpu=fpv5-d16','-mfloat-abi=hard','-DSTM32F767xx','-DUSE_HAL_DRIVER','-Og','-g3','-ffunction-sections','-fdata-sections','-fno-common']+['-I'+str(root/p) for p in include]
-flags += ['-DBENCH_CURRENT_ADC_ENABLED='+os.environ.get('BENCH_CURRENT_ADC_ENABLED','0')]
+flags += ['-DBENCH_CURRENT_ADC_ENABLED='+os.environ.get('BENCH_CURRENT_ADC_ENABLED','1' if production else '0')]
 if production:
  body=(build.parent/'analyzer.html').read_bytes()
  response=(f'HTTP/1.0 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n'

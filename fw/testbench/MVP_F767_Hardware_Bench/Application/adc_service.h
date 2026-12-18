@@ -22,5 +22,6 @@ adc_tsp_state_t adc_tsp_status(void);
 bool adc_tsp_raw(unsigned index, uint16_t *vf, uint16_t *current);
 bool adc_tsp_resume(void);
 bool adc_tsp_abort(void);
+bool adc_current_read_ua(uint32_t *ua);
 #endif
 #endif

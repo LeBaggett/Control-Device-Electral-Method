@@ -65,6 +65,10 @@ o ensaio.
 
 O mapa 4 publica os dados da sessao em RAM. Falha 20 corresponde a ADC
 ou captura e falha 21 a acionamento bloqueado ou indisponivel. Falha 22 sinaliza falha
-no DAC da fonte 2 e permanece travada ate reiniciar o controlador. O campo
-de corrente medida fica em zero enquanto a telemetria da sessao nao
-estiver integrada. O catalogo web ainda depende do historico persistente.
+no DAC da fonte 2 e permanece travada ate reiniciar o controlador. A corrente de medicao no baseline e a corrente de aquecimento no fim
+da fase sao obtidas de blocos estabilizados do MAX471. As amostras logo
+apos a comutacao ficam sem corrente, pois a resposta do sensor ainda
+precisa ser caracterizada. Configure a sensibilidade em
+`BENCH_CURRENT_UV_PER_A` e o zero em `BENCH_CURRENT_ZERO_UV`. Com
+sensibilidade zero, a corrente fica indisponivel e o mapa legado
+exibe zero. A sessao preserva internamente a validade de cada amostra. O catalogo web ainda depende do historico persistente.

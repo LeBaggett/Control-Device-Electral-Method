@@ -26,6 +26,9 @@ typedef struct {
     int16_t temp_tenths;
     uint32_t current_ua;
     uint16_t phase;
+#ifdef THERMA_PRODUCTION
+    bool current_valid;
+#endif
 } sample_t;
 static struct {
     uint16_t form[HMI_REG_SEQUENCE-HMI_REG_COMMAND], active[HMI_REG_SEQUENCE-HMI_REG_COMMAND];
@@ -78,7 +81,8 @@ static void sample(uint32_t now,uint16_t mv,int16_t temp,uint32_t ua,uint16_t ph
         finish(FAILED,now);
         return;
     }
-    p.samples[p.count++]=(sample_t){now-p.started,mv,temp,ua,phase};
+    p.samples[p.count++]=(sample_t){.time_ms=now-p.started,.vf_mv=mv,
+        .temp_tenths=temp,.current_ua=ua,.phase=phase};
 }
 
 #ifdef THERMA_PRODUCTION
@@ -301,6 +305,15 @@ static void tsp_fail(uint16_t fault,uint32_t now)
     finish(FAILED,now);
 }
 
+static void tsp_live_sample(uint32_t now,uint16_t mv,int16_t temperature,uint16_t phase)
+{
+    uint32_t ua=0;
+    const bool valid=adc_current_read_ua(&ua);
+    const unsigned index=p.count;
+    sample(now,mv,temperature,ua,phase);
+    if(p.count>index)p.samples[index].current_valid=valid;
+}
+
 static void tsp_real_step(uint32_t now)
 {
     const uint32_t age=now-p.since;
@@ -347,7 +360,7 @@ static void tsp_real_step(uint32_t now)
             tsp_fail(20,now);
             return;
         }
-        sample(now,(uint16_t)g_adc_debug.millivolts,temperature,0,1);
+        tsp_live_sample(now,(uint16_t)g_adc_debug.millivolts,temperature,1);
         if(p.state==FAULT)return;
         if(!mvp_tsp_switch_heat()){tsp_fail(21,now);return;}
         p.mosfet_heat=1;
@@ -360,7 +373,7 @@ static void tsp_real_step(uint32_t now)
             tsp_fail(20,now);
             return;
         }
-        sample(now,(uint16_t)g_adc_debug.millivolts,temperature,0,2);
+        tsp_live_sample(now,(uint16_t)g_adc_debug.millivolts,temperature,2);
         if(p.state==FAULT)return;
         if(!mvp_tsp_switch_capture()){tsp_fail(20,now);return;}
         p.switched=now;

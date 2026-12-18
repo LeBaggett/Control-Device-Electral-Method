@@ -254,25 +254,43 @@ int adc_json(char *out,size_t capacity){
 }
 
 #if BENCH_CURRENT_ADC_ENABLED
-static void current_microamps(char out[24], const adc_stats_t *stats,
-                              uint32_t uv_per_a, uint32_t zero_uv){
- if(!g_adc_debug.valid || !uv_per_a || stats->maximum==4095U){
-  (void)snprintf(out,24,"null");
-  return;
- }
- uint32_t measured_uv=(uint32_t)(stats->volts*1000000.0f+0.5f);
- uint32_t signal_uv=measured_uv>zero_uv?measured_uv-zero_uv:0U;
- uint64_t ua=((uint64_t)signal_uv*1000000U+uv_per_a/2U)/uv_per_a;
- if(ua>UINT32_MAX){(void)snprintf(out,24,"null");return;}
- (void)snprintf(out,24,"%lu",(unsigned long)ua);
+static bool current_from_uv(uint32_t measured_uv,uint32_t scale,uint32_t zero,uint32_t *ua)
+{
+ if(!scale || !ua)return false;
+ const uint32_t signal=measured_uv>zero?measured_uv-zero:0U;
+ const uint64_t value=((uint64_t)signal*1000000U+scale/2U)/scale;
+ if(value>UINT32_MAX)return false;
+ *ua=(uint32_t)value;
+ return true;
 }
+
+static bool current_from_block(uint32_t *ua)
+{
+ if(!g_adc_debug.valid || shared_current.maximum>=4095U)return false;
+ return current_from_uv((uint32_t)(shared_current.volts*1000000.0f+0.5f),
+                        BENCH_CURRENT_UV_PER_A,BENCH_CURRENT_ZERO_UV,ua);
+}
+#endif
+
+#ifdef THERMA_PRODUCTION
+bool adc_current_read_ua(uint32_t *ua)
+{
+#if BENCH_CURRENT_ADC_ENABLED
+ return current_from_block(ua);
+#else
+ (void)ua;
+ return false;
+#endif
+}
+
 #endif
 
 int adc_current_json(char *out,size_t capacity){
  if(!out || !capacity)return -1;
 #if BENCH_CURRENT_ADC_ENABLED
- char ua[24];
- current_microamps(ua,&shared_current,BENCH_CURRENT_UV_PER_A,BENCH_CURRENT_ZERO_UV);
+ char ua[24]="null";
+ uint32_t current;
+ if(current_from_block(&current))(void)snprintf(ua,sizeof(ua),"%lu",(unsigned long)current);
  int n=snprintf(out,capacity,
   "{\"enabled\":true,\"samples_valid\":%s,\"sample_hz\":%u,"
   "\"phase\":null,\"pin\":\"PA3\",\"raw\":%lu,\"mv\":%lu,\"ua\":%s,"
