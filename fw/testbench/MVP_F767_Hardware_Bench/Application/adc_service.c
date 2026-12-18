@@ -18,6 +18,11 @@ static adc_stats_t shared_current;
 #endif
 static volatile uint32_t sequence,block_ms;
 static uint32_t consumed;
+#ifdef THERMA_PRODUCTION
+_Static_assert(MVP_TSP_SCAN_COUNT == ADC_BLOCK_SCANS, "TSP uses one DMA half");
+static volatile adc_tsp_state_t tsp_state;
+static uint32_t tsp_start_ms;
+#endif
 
 static void publish(ADC_HandleTypeDef *adc,unsigned offset){
  if(adc!=&g_adc_handle)return;
@@ -29,10 +34,28 @@ static void publish(ADC_HandleTypeDef *adc,unsigned offset){
  }
  block_ms=HAL_GetTick();__DMB();sequence++;
 }
-void HAL_ADC_ConvHalfCpltCallback(ADC_HandleTypeDef *adc){publish(adc,0);}
+void HAL_ADC_ConvHalfCpltCallback(ADC_HandleTypeDef *adc){
+#ifdef THERMA_PRODUCTION
+ if(adc==&g_adc_handle && tsp_state==ADC_TSP_BUSY){
+  CLEAR_BIT(TIM2->CR1,TIM_CR1_CEN);
+  __DMB();
+  tsp_state=ADC_TSP_READY;
+  return;
+ }
+#endif
+ publish(adc,0);
+}
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *adc){publish(adc,ADC_BLOCK_SCANS*ADC_INPUTS);}
 void HAL_ADC_ErrorCallback(ADC_HandleTypeDef *adc){
- if(adc==&g_adc_handle){g_adc_debug.error|=HAL_ADC_GetError(adc);g_adc_debug.valid=0;}
+ if(adc==&g_adc_handle){
+  g_adc_debug.error|=HAL_ADC_GetError(adc);g_adc_debug.valid=0;
+#ifdef THERMA_PRODUCTION
+  if(tsp_state==ADC_TSP_BUSY || tsp_state==ADC_TSP_READY){
+   CLEAR_BIT(TIM2->CR1,TIM_CR1_CEN);
+   tsp_state=ADC_TSP_FAILED;
+  }
+#endif
+ }
 }
 static int checked(HAL_StatusTypeDef status){
  g_adc_debug.init_status=(uint32_t)status;
@@ -91,7 +114,94 @@ void adc_init(void){
  if(!checked(HAL_TIM_Base_Start(&timer))){(void)HAL_ADC_Stop_DMA(&g_adc_handle);return;}
  g_adc_debug.phase=7;
 }
+#ifdef THERMA_PRODUCTION
+/* TIM2 MMS is update. Mask TRGO while loading ARR with UG. */
+static void tsp_timer_load(uint32_t period_us,uint32_t count)
+{
+ CLEAR_BIT(TIM2->CR1,TIM_CR1_CEN);
+ MODIFY_REG(TIM2->CR2,TIM_CR2_MMS,TIM_TRGO_ENABLE);
+ TIM2->ARR=period_us-1U;
+ TIM2->EGR=TIM_EGR_UG;
+ TIM2->SR=0U;
+ TIM2->CNT=count;
+ MODIFY_REG(TIM2->CR2,TIM_CR2_MMS,TIM_TRGO_UPDATE);
+}
+
+bool adc_tsp_start(adc_tsp_commutate_fn commutate)
+{
+ if(!commutate || tsp_state!=ADC_TSP_IDLE || g_adc_debug.phase!=7 || g_adc_debug.error)
+  return false;
+ g_adc_debug.valid=0;
+ (void)HAL_TIM_Base_Stop(&timer);
+ if(HAL_ADC_Stop_DMA(&g_adc_handle)!=HAL_OK)goto fail;
+ tsp_timer_load(MVP_TSP_PERIOD_US,MVP_TSP_PERIOD_US-BENCH_TSP_FIRST_VF_DELAY_US);
+ tsp_state=ADC_TSP_BUSY;
+ if(HAL_ADC_Start_DMA(&g_adc_handle,(uint32_t *)dma_samples,2U*ADC_BLOCK_SCANS*ADC_INPUTS)!=HAL_OK)
+  goto fail;
+ tsp_start_ms=HAL_GetTick();
+ const uint32_t mask=__get_PRIMASK();
+ __disable_irq();
+ commutate();
+ __DSB();
+ SET_BIT(TIM2->CR1,TIM_CR1_CEN);
+ __set_PRIMASK(mask);
+ return true;
+fail:
+ tsp_state=ADC_TSP_FAILED;
+ return false;
+}
+
+adc_tsp_state_t adc_tsp_status(void)
+{
+ return tsp_state;
+}
+
+bool adc_tsp_raw(unsigned index,uint16_t *vf,uint16_t *current)
+{
+ if(tsp_state!=ADC_TSP_READY || index>=ADC_BLOCK_SCANS || !vf)return false;
+#if !BENCH_CURRENT_ADC_ENABLED
+ if(current)return false;
+#endif
+ __DMB();
+ *vf=dma_samples[index*ADC_INPUTS];
+#if BENCH_CURRENT_ADC_ENABLED
+ if(current)*current=dma_samples[index*ADC_INPUTS+1U];
+#endif
+ return true;
+}
+
+bool adc_tsp_resume(void)
+{
+ if(tsp_state==ADC_TSP_IDLE || tsp_state==ADC_TSP_BUSY)return false;
+ CLEAR_BIT(TIM2->CR1,TIM_CR1_CEN);
+ if(HAL_ADC_Stop_DMA(&g_adc_handle)!=HAL_OK)goto fail;
+ tsp_timer_load(1000000U/BENCH_ADC_SAMPLE_HZ,0);
+ consumed=sequence;
+ g_adc_debug.blocks=0;
+ g_adc_debug.valid=0;
+ g_adc_debug.error=0;
+ if(HAL_ADC_Start_DMA(&g_adc_handle,(uint32_t *)dma_samples,2U*ADC_BLOCK_SCANS*ADC_INPUTS)!=HAL_OK)
+  goto fail;
+ tsp_state=ADC_TSP_IDLE;
+ if(HAL_TIM_Base_Start(&timer)!=HAL_OK)goto fail;
+ return true;
+fail:
+ tsp_state=ADC_TSP_FAILED;
+ return false;
+}
+#endif
+
 void adc_step(uint32_t now){
+#ifdef THERMA_PRODUCTION
+ if(tsp_state!=ADC_TSP_IDLE){
+  if(g_adc_debug.error || (tsp_state==ADC_TSP_BUSY &&
+      now-tsp_start_ms>(MVP_TSP_PERIOD_US*MVP_TSP_SCAN_COUNT)/1000U+20U)){
+   CLEAR_BIT(TIM2->CR1,TIM_CR1_CEN);
+   tsp_state=ADC_TSP_FAILED;
+  }
+  return;
+ }
+#endif
  if(g_adc_debug.error){
   if(g_adc_debug.phase==7){(void)HAL_TIM_Base_Stop(&timer);(void)HAL_ADC_Stop_DMA(&g_adc_handle);g_adc_debug.phase=8;}
   g_adc_debug.valid=0;return;

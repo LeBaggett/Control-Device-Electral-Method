@@ -33,3 +33,19 @@ banco, selecionar uma fonte e fechar o rele. O seletor da fonte 2 exige
 confirmacao do comando do DAC. Os GPIOs de potencia ficam desabilitados
 no build padrao. A rotina de ensaio ainda precisa comandar o driver,
 validar o DAC e desligar as fontes em caso de falha.
+
+## Captura TSP no ADC1
+
+`adc_tsp_start` pausa a aquisicao continua, rearma o DMA e executa a
+comutacao por callback de GPIO antes de iniciar o TIM2. O timer dispara
+a primeira conversao apos 30 us nominais e mais 31 conversoes a cada
+1000 us. Se habilitado no build, o canal de corrente ocupa o segundo
+rank do ADC e tem uma defasagem em relacao ao Vf.
+
+Apos `ADC_TSP_READY`, leia a janela com `adc_tsp_raw` e chame
+`adc_tsp_resume` para voltar ao monitoramento. A mesma recuperacao e
+necessaria apos `ADC_TSP_FAILED`. O atraso configurado referencia o
+disparo, incluindo a pequena latencia da escrita de GPIO ate o inicio
+do timer. Ele deve ser conferido no osciloscopio. O firmware ainda
+precisa ligar esse fluxo ao corte comandado pelo FSM e ao registro
+da sessao.
