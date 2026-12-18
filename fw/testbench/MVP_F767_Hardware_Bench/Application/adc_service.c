@@ -170,6 +170,18 @@ bool adc_tsp_raw(unsigned index,uint16_t *vf,uint16_t *current)
  return true;
 }
 
+bool adc_tsp_abort(void)
+{
+ const uint32_t mask=__get_PRIMASK();
+ __disable_irq();
+ if(tsp_state!=ADC_TSP_IDLE){
+  CLEAR_BIT(TIM2->CR1,TIM_CR1_CEN);
+  tsp_state=ADC_TSP_FAILED;
+ }
+ __set_PRIMASK(mask);
+ return tsp_state==ADC_TSP_IDLE || adc_tsp_resume();
+}
+
 bool adc_tsp_resume(void)
 {
  if(tsp_state==ADC_TSP_IDLE || tsp_state==ADC_TSP_BUSY)return false;

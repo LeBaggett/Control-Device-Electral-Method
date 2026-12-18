@@ -64,6 +64,15 @@ void mvp_sources_stop(void)
 #endif
 }
 
+bool mvp_sources_ready(void)
+{
+#if MVP_SOURCES_GPIO_ENABLED
+    return state==READY;
+#else
+    return false;
+#endif
+}
+
 bool mvp_sources_begin(unsigned source,uint16_t milliamps,uint32_t now)
 {
 #if MVP_SOURCES_GPIO_ENABLED

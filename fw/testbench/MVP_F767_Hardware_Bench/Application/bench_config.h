@@ -181,6 +181,12 @@
 
 /* MVP source routing. Verify PE7..PE12 against the shield before enabling. */
 #define MVP_SOURCES_GPIO_ENABLED 0
+/* PD14 switches measurement/heating. Verify the proposed polarity on the shield. */
+#define MVP_TSP_SWITCH_GPIO_ENABLED 0
+#define MVP_TSP_SWITCH_PORT GPIOD
+#define MVP_TSP_SWITCH_PIN BENCH_CURRENT_SELECT_PIN
+#define MVP_TSP_SWITCH_CLOCK_ENABLE() __HAL_RCC_GPIOD_CLK_ENABLE()
+#define MVP_TSP_SWITCH_HEAT_HIGH 1
 #define MVP_SOURCES_CLOCK_ENABLE() do { \
     __HAL_RCC_GPIOD_CLK_ENABLE(); __HAL_RCC_GPIOE_CLK_ENABLE(); \
 } while (0)

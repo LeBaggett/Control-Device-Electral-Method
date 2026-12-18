@@ -21,5 +21,6 @@ bool adc_tsp_start(adc_tsp_commutate_fn commutate);
 adc_tsp_state_t adc_tsp_status(void);
 bool adc_tsp_raw(unsigned index, uint16_t *vf, uint16_t *current);
 bool adc_tsp_resume(void);
+bool adc_tsp_abort(void);
 #endif
 #endif

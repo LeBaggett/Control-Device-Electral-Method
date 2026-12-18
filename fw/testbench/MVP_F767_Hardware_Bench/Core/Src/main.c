@@ -10,6 +10,7 @@
 #include "procedure.h"
 #ifdef THERMA_PRODUCTION
 #include "mvp_sources.h"
+#include "mvp_tsp_switch.h"
 #endif
 int main(void) {
  /* Stage 1 uses I-cache only. D-cache deliberately OFF to isolate DMA issues.
@@ -19,6 +20,7 @@ int main(void) {
  bench_board_init();g_bench_debug.boot_stage=3;
 #ifdef THERMA_PRODUCTION
  mvp_sources_init();
+ mvp_tsp_switch_init();
 #endif
  /* Load the optional DAC's zero command immediately after clocks, before
   * network initialization. Locked builds do not configure the DAC pin. */

@@ -49,3 +49,9 @@ disparo, incluindo a pequena latencia da escrita de GPIO ate o inicio
 do timer. Ele deve ser conferido no osciloscopio. O firmware ainda
 precisa ligar esse fluxo ao corte comandado pelo FSM e ao registro
 da sessao.
+
+A interface `mvp_tsp_switch` liga a comutacao ao ADC. Ela exige a fonte
+pronta antes de selecionar aquecimento e corta as fontes se falhar ao
+armar a captura. A parada tambem cancela a janela e tenta restaurar a
+aquisicao continua. O PD14 e a polaridade proposta ficam em
+`bench_config.h`, com o GPIO desabilitado ate a verificacao na shield.
