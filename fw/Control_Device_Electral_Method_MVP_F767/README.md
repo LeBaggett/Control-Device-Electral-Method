@@ -7,8 +7,8 @@ A Delta continua mestre Modbus em UART4 e usa o mapa 4 da bancada. O alvo
 aplica os comandos de prévia, aceite e descarte de offset a temperaturas reais
 dos NOVUS 247, 246 e 245. Os offsets ficam em RAM e são aplicados nas leituras
 enviadas à IHM. A falha 19 indica que a leitura necessária está indisponível.
-A tela do Analyzer fica na raiz e o catálogo permanece vazio até existir um
-histórico de sessões reais.
+A tela do Analyzer fica na raiz. O catálogo lista o último TSP concluído
+retido na RAM, inclusive depois da confirmação da Delta.
 
 O alvo mantém a potência bloqueada. A rotina TSP das duas fontes está ligada
 aos drivers e rejeita partida enquanto as saídas estiverem bloqueadas.

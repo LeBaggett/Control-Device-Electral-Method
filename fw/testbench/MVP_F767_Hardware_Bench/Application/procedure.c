@@ -9,6 +9,7 @@
 #include "source2.h"
 #endif
 #include <stdbool.h>
+#include <stdarg.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -67,6 +68,63 @@ static void archive_complete(void)
     archive.selected=0;
     memcpy(archive.samples,p.samples,p.count*sizeof(p.samples[0]));
     archive.pending=true;
+}
+
+uint16_t procedure_report_id(void)
+{
+    return archive.count?archive.session:0U;
+}
+
+static bool report_append(char **out,size_t *remaining,const char *format,...)
+{
+    va_list args;
+    va_start(args,format);
+    const int n=vsnprintf(*out,*remaining,format,args);
+    va_end(args);
+    if(n<0 || (size_t)n>=*remaining)return false;
+    *out+=n;
+    *remaining-=(size_t)n;
+    return true;
+}
+
+int procedure_report_catalog(char *out,size_t capacity)
+{
+    char *cursor=out;
+    if(!archive.count)
+        return report_append(&cursor,&capacity,"{\"reports\":[]}")?(int)(cursor-out):-1;
+    return report_append(&cursor,&capacity,
+        "{\"reports\":[{\"session_id\":%u,\"lot_id\":%u,\"status\":\"completed\","
+        "\"simulated\":false,\"storage\":\"ram\"}]}",
+        (unsigned)archive.session,(unsigned)archive.lot)?(int)(cursor-out):-1;
+}
+
+int procedure_report_detail(char *out,size_t capacity)
+{
+    if(archive.count<3U)return -1;
+    char *cursor=out;
+    if(!report_append(&cursor,&capacity,
+        "{\"session_id\":%u,\"lot_id\":%u,\"status\":\"completed\","
+        "\"simulated\":false,\"storage\":\"ram\",\"mode\":1,\"k_c_per_v\":%d,"
+        "\"conditions\":{\"temperature_role\":\"oven\",\"source\":%u,"
+        "\"heating_set_ua\":%lu,\"heat_requested_ms\":%lu,"
+        "\"heating_voltage_mv\":%u,\"delay_first_us\":%u},\"samples\":[",
+        (unsigned)archive.session,(unsigned)archive.lot,(int)archive.k,
+        (unsigned)archive.source,(unsigned long)archive.heat_ma*1000UL,
+        (unsigned long)archive.heat_s*1000UL,(unsigned)archive.samples[1].vf_mv,
+        BENCH_TSP_FIRST_VF_DELAY_US))return -1;
+    for(unsigned i=0;i<archive.count;i++){
+        const sample_t *point=&archive.samples[i];
+        char vf[8]="null",current[12]="null";
+        if(point->phase==1U)(void)snprintf(vf,sizeof(vf),"%u",(unsigned)point->vf_mv);
+        if(point->current_valid)
+            (void)snprintf(current,sizeof(current),"%lu",(unsigned long)point->current_ua);
+        if(!report_append(&cursor,&capacity,
+            "%s{\"elapsed_ms\":%lu,\"phase\":%u,\"vf_mv\":%s,"
+            "\"temp_tenths\":%d,\"current_ua\":%s%s}",
+            i?",":"",(unsigned long)point->time_ms,(unsigned)point->phase,
+            vf,(int)point->temp_tenths,current,i==2U?",\"point\":\"HOT\"":""))return -1;
+    }
+    return report_append(&cursor,&capacity,"]}")?(int)(cursor-out):-1;
 }
 
 static void archive_snapshot(uint16_t *r)

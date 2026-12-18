@@ -45,7 +45,7 @@ function parseReport(report) {
     !Array.isArray(report.samples) || !report.samples.length || report.samples.length>12000)
   throw Error('Relatório sem identificação ou amostras válidas.');
  const conditions=report.conditions??{};
- const first={completedAt:report.completed_at,session:report.session_id,lot:report.lot_id,mode:report.mode,
+ const first={storage:report.storage,completedAt:report.completed_at,session:report.session_id,lot:report.lot_id,mode:report.mode,
   simulated:report.simulated,k_c_per_v:report.k_c_per_v};
  const optional=(value,label)=>{
   if(value==null)return null;
@@ -147,7 +147,7 @@ function showMetrics({first,samples,conditions}){
  const power=powerCurrent>0 && voltage>0?powerCurrent*voltage/1000:null;
  const ambient=Number.isFinite(conditions.ambient_c)?conditions.ambient_c:null;
  const steady=conditions.steady_state===true;
- const caseResistance=steady && hot?.temp!=null && power>0 && hot.tj>=hot.temp?
+ const caseResistance=conditions.temperature_role!=='oven' && steady && hot?.temp!=null && power>0 && hot.tj>=hot.temp?
   (hot.tj-hot.temp)/power:null;
  const ambientResistance=steady && ambient!==null && hot && power>0 && hot.tj>=ambient?
   (hot.tj-ambient)/power:null;
@@ -164,7 +164,7 @@ function showMetrics({first,samples,conditions}){
  add('Regime permanente',steady?'Declarado':'Sem declaração');
  add('Tj quente estimada',hot?.tj,'°C');
  add('Elevação de Tj no ponto quente',hot?.delta,'°C');
- add('Temperatura da caixa no ponto quente',hot?.temp,'°C');
+ add(conditions.temperature_role==='oven'?'Temperatura da estufa no ponto quente':'Temperatura da caixa no ponto quente',hot?.temp,'°C');
  add('Temperatura ambiente independente',ambient,'°C');
  add('Rθj-c aparente do arranjo',caseResistance,'°C/W');
  add('Rθj-a estimada',ambientResistance,'°C/W');
@@ -174,7 +174,8 @@ function display(report) {
  const result=parseReport(report);
  dataset=result;
  const first=result.first;
- el('status').textContent=first.simulated?'Relatório de ensaio simulado':'Ensaio concluído';
+ el('status').textContent=first.simulated?'Relatório de ensaio simulado':
+  first.storage==='ram'?'Ensaio concluído · cópia em RAM do F767':'Ensaio concluído';
  el('summary').textContent='Lote '+(first.lot??'—')+' · Ensaio '+first.session+' · '+result.samples.length+' registros'+
   (first.k_c_per_v<0?' · K '+fmt.format(first.k_c_per_v)+' °C/V':'');
  showMetrics(result);

@@ -7,6 +7,9 @@
 int16_t procedure_temperature_offset(unsigned channel);
 /* Zero means the oven reading is below the cutoff. Fault 18 is the ceiling, 19 is invalid PV. */
 uint16_t procedure_oven_interlock(int16_t limit_tenths, uint32_t now);
+uint16_t procedure_report_id(void);
+int procedure_report_catalog(char *out,size_t capacity);
+int procedure_report_detail(char *out,size_t capacity);
 #endif
 void procedure_init(void);
 void procedure_step(uint32_t now);

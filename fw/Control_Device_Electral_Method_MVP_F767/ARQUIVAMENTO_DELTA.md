@@ -29,7 +29,9 @@ primeiro. Temperatura e K são assinados.
    Evite reenviar confirmações antigas após reiniciar o F767. O ID
    da sessão é local ao boot e pode ser reutilizado após um reset.
 
-O firmware não oferece histórico persistente por HTTP nesta etapa. A
+O Analyzer do F767 lista a última sessão concluída por HTTP enquanto
+ela está em RAM, inclusive após a confirmação. Após reiniciar, o
+catálogo volta a ficar vazio. A
 aplicação da Delta ainda precisa gravar os dados e disponibilizar uma
 interface para o Analyzer listar e buscar os registros armazenados.
 A temperatura registrada é da estufa. Ela não deve ser tratada como

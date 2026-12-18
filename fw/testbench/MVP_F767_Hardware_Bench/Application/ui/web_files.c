@@ -13,19 +13,47 @@
 #include "analyzer_http.h"
 #endif
 #include <stdio.h>
+#include <stdbool.h>
 #include <string.h>
+#ifdef THERMA_PRODUCTION
+#include "bench_config.h"
+
+static int report_response(struct fs_file *file,bool detail)
+{
+ enum { HEADER_ROOM=192 };
+ const size_t capacity=detail?512U+BENCH_SESSION_SAMPLES*128U:192U;
+ char *data=mem_malloc(HEADER_ROOM+capacity);
+ if(!data)return 0;
+ char *body=data+HEADER_ROOM;
+ const int length=detail?procedure_report_detail(body,capacity):
+                         procedure_report_catalog(body,capacity);
+ if(length<0){mem_free(data);return 0;}
+ const int header=snprintf(data,HEADER_ROOM,
+     "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n"
+     "Cache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n",length);
+ if(header<0 || header>=HEADER_ROOM){mem_free(data);return 0;}
+ memmove(data+header,body,(size_t)length);
+ file->data=data;
+ file->len=header+length;
+ file->pextension=data;
+ return 1;
+}
+#endif
+
 int fs_open_custom(struct fs_file *file,const char *name) {
  memset(file,0,sizeof(*file));
 #ifdef THERMA_PRODUCTION
- static const char catalog[] =
-     "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n"
-     "Cache-Control: no-store\r\nConnection: close\r\nContent-Length: 14\r\n\r\n"
-     "{\"reports\":[]}";
  if(strcmp(name,"/")==0 || strcmp(name,"/index.html")==0 || strcmp(name,"/analyzer")==0){
   file->data=(const char *)mvp_analyzer_http;file->len=sizeof(mvp_analyzer_http);
  }else if(strcmp(name,"/api/reports")==0){
-  file->data=catalog;file->len=sizeof(catalog)-1;
- }else return 0;
+  if(!report_response(file,false))return 0;
+ }else{
+  const uint16_t id=procedure_report_id();
+  char path[24];
+  if(!id)return 0;
+  (void)snprintf(path,sizeof(path),"/api/reports/%u",(unsigned)id);
+  if(strcmp(name,path)!=0 || !report_response(file,true))return 0;
+ }
 #else
  if(strcmp(name,"/index.html")==0 || strcmp(name,"/")==0) {
   g_bench_debug.http_requests++;
