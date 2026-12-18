@@ -145,7 +145,7 @@ static uint16_t start(uint16_t operation,uint32_t now)
 #endif
     const uint16_t *f=p.form;
 #ifdef THERMA_PRODUCTION
-    if(operation!=SENSOR && p.configured_limit<=0)return BAD_PARAMETERS;
+    if(operation==TSP && p.configured_limit<=0)return BAD_PARAMETERS;
 #else
     if(operation!=SENSOR && (p.configured_limit<=BENCH_SIM_AMBIENT_TENTHS ||
                             p.configured_limit>BENCH_DUT_MAX_LIMIT_TENTHS))
@@ -177,6 +177,7 @@ static uint16_t start(uint16_t operation,uint32_t now)
         memcpy(p.active,f,sizeof(p.active));
         p.active[HMI_REG_K-HMI_REG_COMMAND]=(uint16_t)k;
     }else if(operation==K_CAL){
+#ifndef THERMA_PRODUCTION
         if(!f[HMI_REG_LOT-HMI_REG_COMMAND] || (int16_t)f[HMI_REG_CAL_MIN-HMI_REG_COMMAND]<BENCH_SIM_CAL_MIN_TENTHS ||
            (int16_t)f[HMI_REG_CAL_MAX-HMI_REG_COMMAND]>BENCH_SIM_CAL_MAX_TENTHS || (int16_t)f[HMI_REG_CAL_MAX-HMI_REG_COMMAND]>=p.configured_limit || f[HMI_REG_CAL_STEP-HMI_REG_COMMAND]==0 ||
            (int16_t)f[HMI_REG_CAL_MAX-HMI_REG_COMMAND]<=(int16_t)f[HMI_REG_CAL_MIN-HMI_REG_COMMAND])return BAD_PARAMETERS;
@@ -184,13 +185,18 @@ static uint16_t start(uint16_t operation,uint32_t now)
         if(span%f[HMI_REG_CAL_STEP-HMI_REG_COMMAND] || span/f[HMI_REG_CAL_STEP-HMI_REG_COMMAND]+1U<3U || span/f[HMI_REG_CAL_STEP-HMI_REG_COMMAND]+1U>BENCH_SIM_MAX_POINTS)
             return BAD_PARAMETERS;
         memcpy(p.active,f,sizeof(p.active));
+#endif
     }else{
         if(f[HMI_REG_SENSOR_CHANNEL-HMI_REG_COMMAND]<1 || f[HMI_REG_SENSOR_CHANNEL-HMI_REG_COMMAND]>3 || (int16_t)f[HMI_REG_SENSOR_REFERENCE-HMI_REG_COMMAND]<BENCH_SIM_CAL_MIN_TENTHS ||
            (int16_t)f[HMI_REG_SENSOR_REFERENCE-HMI_REG_COMMAND]>BENCH_SIM_CAL_MAX_TENTHS)return BAD_PARAMETERS;
         memcpy(p.active,f,sizeof(p.active));
     }
     p.operation=operation;
+#ifdef THERMA_PRODUCTION
+    p.active_limit=operation==TSP?p.configured_limit:0;
+#else
     p.active_limit=operation==SENSOR?0:p.configured_limit;
+#endif
     p.outcome=RUNNING;
     ++p.session;
     p.count=p.point=p.fault=p.selected=0;
@@ -230,7 +236,7 @@ static uint16_t command(uint16_t cmd,uint32_t now)
     case ACK_FAULT:
         if(p.state!=FAULT || p.simulated_fault)return BAD_STATE;
 #ifdef THERMA_PRODUCTION
-        if((p.operation==TSP || p.operation==K_CAL) && (procedure_case_interlock(p.active_limit,now) ||
+        if(p.operation==TSP && (procedure_case_interlock(p.active_limit,now) ||
            (p.fault==20U && !g_adc_debug.valid) || p.fault==22U))return BAD_STATE;
 #endif
         enter(IDLE,now);

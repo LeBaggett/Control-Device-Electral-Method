@@ -77,8 +77,10 @@ exibe zero. A sessao preserva internamente a validade de cada amostra. O catalog
 
 O endereço 244 fica reservado para a estufa no barramento RS485 dos
 NOVUS. O firmware não comanda a estufa. O valor de processo (PV)
-lido da estufa será a referência dos pontos de calibração. O NOVUS 247
-continua dedicado à case e ao intertravamento térmico do DUT.
+lido da estufa será a referência dos pontos de calibração. O teto de
+temperatura do DUT e a leitura do NOVUS 247 são aplicados no TSP. A
+calibração K não usa esse teto. A leitura válida da estufa permanece
+necessária para aceitar um ponto de calibração.
 
 Enquanto o registrador, formato e escala do PV da estufa não estiverem
 configurados, o firmware rejeita o comando de calibração K e publica a
