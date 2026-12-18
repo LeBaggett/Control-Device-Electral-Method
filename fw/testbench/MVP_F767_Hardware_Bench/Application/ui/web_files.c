@@ -17,6 +17,8 @@
 #include <string.h>
 #ifdef THERMA_PRODUCTION
 #include "bench_config.h"
+#include "history_bridge.h"
+#include "stm32f7xx_hal.h"
 
 static int report_response(struct fs_file *file,bool detail)
 {
@@ -38,6 +40,47 @@ static int report_response(struct fs_file *file,bool detail)
  file->pextension=data;
  return 1;
 }
+static int history_response(struct fs_file *file,unsigned kind,uint32_t id)
+{
+ static const char pending[]="HTTP/1.0 202 Accepted\r\nCache-Control: no-store\r\nContent-Length: 0\r\n\r\n";
+ static const char busy[]="HTTP/1.0 409 Conflict\r\nCache-Control: no-store\r\nContent-Length: 0\r\n\r\n";
+ static const char failed[]="HTTP/1.0 503 Service Unavailable\r\nCache-Control: no-store\r\nContent-Length: 0\r\n\r\n";
+ const uint8_t *payload=NULL;
+ size_t length=0;
+ const unsigned state=history_request(kind,id,HAL_GetTick(),&payload,&length);
+ if(state==HISTORY_MISSING)return 0;
+ if(state!=HISTORY_READY){
+  file->data=state==HISTORY_PENDING?pending:state==HISTORY_BUSY?busy:failed;
+  file->len=(int)strlen(file->data);
+  return 1;
+ }
+ enum { HEADER_ROOM=192 };
+ char *response=mem_malloc(HEADER_ROOM+length);
+ if(!response)return 0;
+ const int header=snprintf(response,HEADER_ROOM,
+     "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n"
+     "X-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\n"
+     "Connection: close\r\nContent-Length: %lu\r\n\r\n",(unsigned long)length);
+ if(header<0 || header>=HEADER_ROOM){mem_free(response);return 0;}
+ memcpy(response+header,payload,length);
+ file->data=response;
+ file->len=header+(int)length;
+ file->pextension=response;
+ return 1;
+}
+
+static uint32_t history_path_id(const char *tail)
+{
+ uint32_t id=0;
+ for(;*tail;tail++){
+  if(*tail<'0' || *tail>'9')return 0;
+  const unsigned digit=(unsigned)(*tail-'0');
+  if(id>(UINT32_MAX-digit)/10U)return 0;
+  id=id*10U+digit;
+ }
+ return id;
+}
+
 #endif
 
 int fs_open_custom(struct fs_file *file,const char *name) {
@@ -45,6 +88,11 @@ int fs_open_custom(struct fs_file *file,const char *name) {
 #ifdef THERMA_PRODUCTION
  if(strcmp(name,"/")==0 || strcmp(name,"/index.html")==0 || strcmp(name,"/analyzer")==0){
   file->data=(const char *)mvp_analyzer_http;file->len=sizeof(mvp_analyzer_http);
+ }else if(strcmp(name,"/api/history")==0){
+  if(!history_response(file,HISTORY_LIST,0U))return 0;
+ }else if(strncmp(name,"/api/history/",13U)==0){
+  const uint32_t id=history_path_id(name+13U);
+  if(!id || !history_response(file,HISTORY_DETAIL,id))return 0;
  }else if(strcmp(name,"/api/reports")==0){
   if(!report_response(file,false))return 0;
  }else{

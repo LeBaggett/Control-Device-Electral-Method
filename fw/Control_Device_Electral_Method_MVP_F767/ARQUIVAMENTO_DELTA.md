@@ -29,10 +29,48 @@ primeiro. Temperatura e K são assinados.
    Evite reenviar confirmações antigas após reiniciar o F767. O ID
    da sessão é local ao boot e pode ser reutilizado após um reset.
 
-O Analyzer do F767 lista a última sessão concluída por HTTP enquanto
-ela está em RAM, inclusive após a confirmação. Após reiniciar, o
-catálogo volta a ficar vazio. A
-aplicação da Delta ainda precisa gravar os dados e disponibilizar uma
-interface para o Analyzer listar e buscar os registros armazenados.
-A temperatura registrada é da estufa. Ela não deve ser tratada como
-temperatura da case para calcular Rθj-c.
+## Consulta ao histórico pelo Analyzer
+
+Na origem **Histórico na Delta**, o navegador pede a lista ou um ensaio
+ao F767. O F767 publica o pedido abaixo. A Delta continua mestre e
+consulta W40127 a W40132 periodicamente, em qualquer tela. A opção
+**Último ensaio no F767** consulta apenas a cópia em RAM.
+
+| DOPSoft | Acesso | Dado |
+| --- | --- | --- |
+| W40127 | R | Token não nulo da consulta, gerado pelo F767 |
+| W40128 | R | Operação 1 lista ou 2 detalhe |
+| W40129–W40130 | R | ID persistente do ensaio, palavra baixa primeiro. Zero para lista. |
+| W40131 | R | Total de bytes recebidos para o token |
+| W40132 | R | 0 inativo, 1 pendente, 2 pronto, 3 ausente, 4 falha |
+| W40133 | FC16 | Início de um bloco de resposta transmitido em uma operação |
+
+A resposta usa **FC16 em W40133**, com quatro palavras de cabeçalho
+seguidas de até 32 palavras de dados. O cabeçalho contém token, offset
+em bytes, número de bytes válidos e código. O código 1 indica bloco
+intermediário, 2 último bloco, 3 registro ausente e 4 falha na leitura.
+Os códigos 3 e 4 são enviados com offset e quantidade zero, antes de
+enviar dados. Para cada palavra do corpo, coloque o primeiro byte UTF-8
+na parte alta. Em bloco ímpar, complete a parte baixa com zero.
+
+Envie blocos em ordem a partir do offset zero. Verifique o token e
+W40131 para retomar o envio. O limite total é **8192 bytes** por
+resultado. O firmware aceita retransmissão do último bloco idêntico.
+Depois de 15 s sem dados, a consulta falha. A aplicação do DOPSoft precisa
+encerrar cada consulta com um dos códigos finais.
+
+Para lista, o objeto JSON é `{"reports":[...]}`. Cada item usa
+`session_id` como **ID persistente** positivo de 32 bits, `lot_id`,
+`status: "completed"` e `simulated: false`. `completed_at` é opcional.
+Use lista vazia para histórico vazio. Para detalhe, devolva a sessão
+com o mesmo ID, campos de catálogo, `mode: 1`, `k_c_per_v`,
+`conditions` e `samples`, no mesmo formato de `/api/reports/{id}`.
+Cada amostra tem `elapsed_ms`, `phase`, `vf_mv`, `temp_tenths` e
+`current_ua`. Valores indisponíveis usam JSON `null`. Use
+`point: "HOT"` na primeira leitura após o corte. Identifique a
+temperatura da estufa com `conditions.temperature_role: "oven"`.
+Ela não é temperatura da case para o cálculo de Rθj-c.
+
+O ID persistente é atribuído pela Delta na gravação. O identificador
+local do F767 se repete entre reinicializações. A parte da Delta,
+incluindo a busca na memória, ainda precisa ser implementada no DOPSoft.

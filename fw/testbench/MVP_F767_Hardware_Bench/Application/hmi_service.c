@@ -8,6 +8,7 @@
 #include "adc_service.h"
 #include "source2.h"
 #include "procedure.h"
+#include "history_bridge.h"
 #include <stdio.h>
 #include <string.h>
 volatile hmi_debug_t g_hmi_debug;
@@ -47,6 +48,9 @@ void hmi_register_snapshot(uint16_t r[HMI_REGISTER_COUNT],uint32_t now){
  r[HMI_REG_SOURCE2_DAC_CODE]=(uint16_t)g_source2_debug.dac_code;r[HMI_REG_SOURCE2_COMMAND_MV]=(uint16_t)g_source2_debug.command_mv;
  r[HMI_REG_SOURCE2_STATE]=(uint16_t)g_source2_debug.state;r[HMI_REG_SOURCE2_ERROR]=(uint16_t)g_source2_debug.last_error;
  procedure_snapshot(r);
+#ifdef THERMA_PRODUCTION
+ history_snapshot(r,now);
+#endif
 }
 static uint8_t hmi_write(uint16_t offset,uint16_t value,uint32_t now){
  if(offset==HMI_REG_SOURCE2_REQUEST_MA || offset==HMI_REG_SOURCE2_ENABLE){

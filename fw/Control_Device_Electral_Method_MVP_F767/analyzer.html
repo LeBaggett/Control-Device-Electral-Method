@@ -18,6 +18,8 @@ canvas{display:block;width:100%;height:190px}
 </style>
 <header><small>INSTITUTO CAIS · THERMA-2</small><h1>Thermal Analyzer</h1><p class="muted">Caracterização térmica do DUT</p></header>
 <nav>
+<label for="storage">Origem</label>
+<select id="storage"><option value="/api/history">Histórico na Delta</option><option value="/api/reports">Último ensaio no F767</option></select>
 <label for="history">Ensaio concluído</label>
 <select id="history" disabled><option value="">Selecione um ensaio</option></select>
 <button id="read">Atualizar histórico</button>
@@ -183,21 +185,29 @@ function display(report) {
 }
 let listBusy=false, selectionToken=0;
 async function getJson(url){
- const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),3500);
- try{
-  const res=await fetch(url,{cache:'no-store',signal:controller.signal});
-  if(!res.ok)throw Error(res.status===404?'Registro concluído indisponível.':'Falha ao consultar o histórico.');
-  return await res.json();
- }finally{clearTimeout(timer);}
+ const deadline=Date.now()+120000;
+ while(Date.now()<deadline){
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),5000);
+  try{
+   const res=await fetch(url,{cache:'no-store',signal:controller.signal});
+   if(res.status===503)throw Error('A Delta não devolveu o histórico solicitado.');
+   if(res.status!==202 && res.status!==409){
+    if(!res.ok)throw Error(res.status===404?'Registro concluído indisponível.':'Falha ao consultar o histórico.');
+    return await res.json();
+   }
+  }finally{clearTimeout(timer);}
+  await new Promise(resolve=>setTimeout(resolve,500));
+ }
+ throw Error('A consulta ao histórico excedeu o tempo de espera.');
 }
 async function listReports(){
  if(listBusy)return;
- listBusy=true;el('read').disabled=true;el('history').disabled=true;
+ listBusy=true;el('read').disabled=true;el('history').disabled=true;el('storage').disabled=true;
  ++selectionToken;
  const dropdown=el('history'), remembered=dropdown.value;
  clearReport('Carregando ensaios concluídos.');
  try{
-  const data=await getJson('/api/reports');
+  const data=await getJson(el('storage').value);
   if(!Array.isArray(data.reports))throw Error('Histórico inválido.');
   const rows=data.reports.filter(row=>row && row.status==='completed' &&
    Number.isInteger(row.session_id) && row.session_id>0);
@@ -215,19 +225,22 @@ async function listReports(){
  }catch(error){
   dropdown.replaceChildren(new Option('Histórico indisponível',''));
   clearReport(error.name==='AbortError'?'Sem resposta do equipamento.':error.message);
- }finally{el('read').disabled=false;listBusy=false;}
+ }finally{el('read').disabled=false;el('storage').disabled=false;listBusy=false;}
 }
 async function readReport(){
  const id=Number(el('history').value), token=++selectionToken;
  clearReport(id>0?'Carregando ensaio selecionado.':'Selecione um ensaio para visualizar.');
  if(!Number.isInteger(id) || id<=0)return;
+ el('history').disabled=true;el('storage').disabled=true;el('read').disabled=true;
  try{
-  const report=await getJson('/api/reports/'+id);
+  const report=await getJson(el('storage').value+'/'+id);
   if(token!==selectionToken)return;
   if(report.session_id!==id)throw Error('Identificador do relatório divergente.');
   display(report);
  }catch(error){
   if(token===selectionToken)clearReport(error.name==='AbortError'?'Sem resposta do equipamento.':error.message);
+ }finally{
+  if(token===selectionToken){el('history').disabled=false;el('storage').disabled=false;el('read').disabled=false;}
  }
 }
 function clearReport(message){
@@ -239,6 +252,7 @@ function clearReport(message){
  draw();
 }
 el('read').addEventListener('click',listReports);
+el('storage').addEventListener('change',()=>{el('history').value='';listReports();});
 el('history').addEventListener('change',readReport);
 el('print').addEventListener('click',()=>window.print());
 window.addEventListener('resize',draw);draw();

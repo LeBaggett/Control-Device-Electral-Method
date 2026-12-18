@@ -98,8 +98,8 @@ confirmação da Delta. O fluxo e os endereços adicionais estão no
 gravação, o F767 bloqueia um novo TSP com falha 24. A cópia pendente
 fica em RAM e se perde caso o F767 reinicie antes da confirmação.
 
-O Analyzer precisa de uma interface adicional para listar e recuperar
-os arquivos persistentes. Com a Delta como unico armazenamento, os
+O Analyzer já solicita listagem e recuperação pelo protocolo Modbus
+documentado. Falta a Delta responder a essas consultas no DOPSoft. Com a Delta como unico armazenamento, os
 arquivos dependem da Delta acessivel. A consulta pelo Analyzer pode
 continuar independente da tela aberta na IHM. Consulta com a IHM
 desligada requer uma copia em outro meio.
