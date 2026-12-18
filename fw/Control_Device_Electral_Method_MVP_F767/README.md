@@ -53,5 +53,5 @@ da sessao.
 A interface `mvp_tsp_switch` liga a comutacao ao ADC. Ela exige a fonte
 pronta antes de selecionar aquecimento e corta as fontes se falhar ao
 armar a captura. A parada tambem cancela a janela e tenta restaurar a
-aquisicao continua. O PD14 e a polaridade proposta ficam em
-`bench_config.h`, com o GPIO desabilitado ate a verificacao na shield.
+aquisicao continua. O PD14 seleciona medicao em HIGH e aquecimento em LOW.
+O GPIO permanece desabilitado no build padrao.
