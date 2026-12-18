@@ -25,13 +25,14 @@ canvas{display:block;width:100%;height:190px}
 </nav>
 <p id="status" role="status">Carregando ensaios concluídos.</p>
 <p id="summary" class="muted"></p>
+<article id="metrics" hidden><h2>Condições e resultados do ensaio</h2><dl id="values"></dl></article>
 <div class="grid">
 <article><h2>Tensão direta Vf</h2><canvas id="vf" aria-label="Vf em milivolts"></canvas></article>
 <article><h2>Temperatura registrada</h2><canvas id="temp" aria-label="Temperatura em graus Celsius"></canvas></article>
 <article><h2>Corrente registrada</h2><canvas id="current" aria-label="Corrente em miliamperes"></canvas></article>
-<article><h2>Variação estimada de temperatura</h2><canvas id="delta" aria-label="Variação em graus Celsius"></canvas></article>
+<article><h2>Temperatura de junção estimada</h2><canvas id="tj" aria-label="Temperatura de junção em graus Celsius"></canvas></article>
 </div>
-<p class="muted">ΔT = K × (Vf atual − Vf inicial), com K em °C/V e Vf em volts.</p>
+<p class="muted">Tj usa a reta de calibração ou Tj inicial + K × (Vf − Vf inicial). As resistências estáticas usam o ponto quente após o corte, a potência de aquecimento e a declaração de regime permanente.</p>
 <script>
 'use strict';
 const el = key => document.getElementById(key);
@@ -43,7 +44,8 @@ function parseReport(report) {
     ![1,2,3].includes(report.mode) || typeof report.simulated!=='boolean' ||
     !Array.isArray(report.samples) || !report.samples.length || report.samples.length>12000)
   throw Error('Relatório sem identificação ou amostras válidas.');
- const first={session:report.session_id,lot:report.lot_id,mode:report.mode,
+ const conditions=report.conditions??{};
+ const first={completedAt:report.completed_at,session:report.session_id,lot:report.lot_id,mode:report.mode,
   simulated:report.simulated,k_c_per_v:report.k_c_per_v};
  const optional=(value,label)=>{
   if(value==null)return null;
@@ -51,6 +53,9 @@ function parseReport(report) {
   return value;
  };
  optional(first.k_c_per_v,'fator K');
+ const intercept=optional(conditions.intercept_c,'intercepto');
+ const initialTj=optional(conditions.baseline_tj_c,'Tj inicial');
+ let heatingSeen=false;
  let previous=-1, baseline=null;
  const samples=report.samples.map(row=>{
   if(!row || !Number.isInteger(row.elapsed_ms) || row.elapsed_ms<0 ||
@@ -60,17 +65,26 @@ function parseReport(report) {
   const input=optional(row.vf_mv,'Vf');
   const temp=optional(row.temp_tenths,'temperatura');
   const current=optional(row.current_ua,'corrente');
+  if(row.phase===2)heatingSeen=true;
   const vf=row.phase===1 && input>0?input:null;
-  if(baseline===null && vf!==null)baseline=vf;
+  if(!heatingSeen && baseline===null && vf!==null)baseline=vf;
+  const k=first.k_c_per_v;
+  const delta=first.mode===1 && k<0 && baseline!==null && vf!==null?
+   k*(vf-baseline)/1000:null;
+  let tj=null;
+  if(first.mode===1 && k<0 && vf!==null){
+   if(intercept!==null)tj=k*vf/1000+intercept;
+   else if(initialTj!==null && delta!==null)tj=initialTj+delta;
+  }
   return {
+   phase:row.phase, hot:row.point==='HOT' && heatingSeen && row.phase===1,
+   tj,delta,
    t:row.elapsed_ms/1000,vf,
    temp:temp===null?null:temp/10,
-   current:current===null?null:current/1000,
-   delta:first.mode===1 && first.k_c_per_v<0 && baseline!==null && vf!==null?
-      first.k_c_per_v*(vf-baseline)/1000:null
+   current:current===null?null:current/1000
   };
  });
- return {first,samples};
+ return {first,samples,conditions};
 }
 function plot(id,units,color){
  const canvas=el(id), scale=window.devicePixelRatio||1, w=canvas.clientWidth, h=190;
@@ -109,7 +123,52 @@ function plot(id,units,color){
 }
 function draw(){
  plot('vf','mV','#087482');plot('temp','°C','#a34d20');
- plot('current','mA','#535b9b');plot('delta','Δ°C','#23704e');
+ plot('current','mA','#535b9b');plot('tj','°C','#23704e');
+}
+function showMetrics({first,samples,conditions}){
+ const values=el('values');
+ values.replaceChildren();
+ const add=(label,value,unit='')=>{
+  const term=document.createElement('dt'), detail=document.createElement('dd');
+  term.textContent=label;
+  detail.textContent=Number.isFinite(value)?fmt.format(value)+' '+unit:(value||'Indisponível');
+  values.append(term,detail);
+ };
+ const scaled=(value,scale)=>Number.isFinite(value)?value/scale:null;
+ const meanCurrent=phase=>{
+  const points=samples.filter(row=>row.phase===phase && row.current!==null);
+  return points.length?points.reduce((sum,row)=>sum+row.current,0)/points.length:null;
+ };
+ const hot=samples.find(row=>row.hot && row.tj!==null);
+ const measuredHeating=meanCurrent(2);
+ const voltage=scaled(conditions.heating_voltage_mv,1000);
+ const setHeating=scaled(conditions.heating_set_ua,1000);
+ const powerCurrent=measuredHeating??setHeating;
+ const power=powerCurrent>0 && voltage>0?powerCurrent*voltage/1000:null;
+ const ambient=Number.isFinite(conditions.ambient_c)?conditions.ambient_c:null;
+ const steady=conditions.steady_state===true;
+ const caseResistance=steady && hot?.temp!=null && power>0 && hot.tj>=hot.temp?
+  (hot.tj-hot.temp)/power:null;
+ const ambientResistance=steady && ambient!==null && hot && power>0 && hot.tj>=ambient?
+  (hot.tj-ambient)/power:null;
+ add('Conclusão',first.completedAt);
+ add('Corrente de medição ajustada',scaled(conditions.measurement_set_ua,1000),'mA');
+ add('Corrente de medição medida (média)',meanCurrent(1),'mA');
+ add('Corrente de aquecimento ajustada',setHeating,'mA');
+ add('Corrente de aquecimento medida (média)',measuredHeating,'mA');
+ add('Tensão medida durante o aquecimento',voltage,'V');
+ add('Potência de aquecimento '+(measuredHeating===null?'(corrente ajustada)':'(corrente medida)'),power,'W');
+ add('Duração solicitada do aquecimento',scaled(conditions.heat_requested_ms,1000),'s');
+ add('Duração observada do aquecimento',scaled(conditions.heat_actual_ms,1000),'s');
+ add('Atraso da primeira leitura após o corte',scaled(conditions.delay_first_us,1),'µs');
+ add('Regime permanente',steady?'Declarado':'Sem declaração');
+ add('Tj quente estimada',hot?.tj,'°C');
+ add('Elevação de Tj no ponto quente',hot?.delta,'°C');
+ add('Temperatura da caixa no ponto quente',hot?.temp,'°C');
+ add('Temperatura ambiente independente',ambient,'°C');
+ add('Rθj-c aparente do arranjo',caseResistance,'°C/W');
+ add('Rθj-a estimada',ambientResistance,'°C/W');
+ el('metrics').hidden=false;
 }
 function display(report) {
  const result=parseReport(report);
@@ -118,6 +177,7 @@ function display(report) {
  el('status').textContent=first.simulated?'Relatório de ensaio simulado':'Ensaio concluído';
  el('summary').textContent='Lote '+(first.lot??'—')+' · Ensaio '+first.session+' · '+result.samples.length+' registros'+
   (first.k_c_per_v<0?' · K '+fmt.format(first.k_c_per_v)+' °C/V':'');
+ showMetrics(result);
  el('print').disabled=false;draw();
 }
 let listBusy=false, selectionToken=0;
@@ -173,6 +233,7 @@ function clearReport(message){
  dataset=null;
  el('status').textContent=message;
  el('summary').textContent='';
+ el('metrics').hidden=true;
  el('print').disabled=true;
  draw();
 }

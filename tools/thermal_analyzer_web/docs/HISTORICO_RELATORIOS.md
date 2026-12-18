@@ -39,3 +39,28 @@ precisa definir e implementar o armazenamento persistente de produção.
 
 Os pedidos usam a origem do Analyzer, no IP configurado no equipamento.
 Nenhum comando Modbus de seleção de relatório é necessário para o fluxo web.
+
+## Metadados do relatório TSP
+
+O objeto opcional `conditions` aceita os campos:
+
+| Campo | Significado |
+| --- | --- |
+| `measurement_set_ua`, `heating_set_ua` | Correntes ajustadas em µA |
+| `intercept_c` | Intercepto da reta de calibração em °C |
+| `baseline_tj_c` | Tj inicial em °C se a reta só tiver K |
+| `heating_voltage_mv` | Tensão no DUT durante aquecimento em mV |
+| `ambient_c` | Temperatura ambiente registrada independentemente, em °C |
+| `steady_state` | Declaração de regime permanente |
+| `heat_requested_ms`, `heat_actual_ms`, `delay_first_us` | Durações solicitada e observada e atraso após o corte |
+
+Marque a leitura de Vf após o corte com `point: "HOT"` na fase de medição.
+Registre em `temp_tenths` a temperatura da caixa no corte. As amostras de
+`current_ua` usadas nas médias por fase devem excluir os transientes de
+comutação e usar `null` quando indisponíveis ou sem calibração.
+
+A potência usa a tensão durante o aquecimento multiplicada pela corrente
+média medida nessa fase. Se a média estiver ausente, o relatório identifica
+explicitamente o uso da corrente ajustada. Com regime declarado, o Analyzer
+divide a diferença entre Tj quente e a temperatura da caixa ou do ambiente
+pela potência. A razão com a caixa descreve o arranjo medido.

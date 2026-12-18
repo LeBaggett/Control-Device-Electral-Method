@@ -7,7 +7,18 @@ if not compiler:
  if not found:found=list(Path('C:/ST').rglob('arm-none-eabi-gcc.exe'))
  if not found:raise SystemExit('Set ARM_GCC to the full arm-none-eabi-gcc path.')
  compiler=str(found[0])
-compiler=Path(compiler);build=root/'Build';build.mkdir(exist_ok=True)
+production=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else None
+target='Control_Device_Electral_Method_MVP' if production else 'MVP_H753_Hardware_Bench'
+compiler=Path(compiler)
+build=(production or root)/'Build'
+build.mkdir(exist_ok=True)
+if production:
+ body=(production.parents[1]/'tools/thermal_analyzer_web/public/index.html').read_bytes()
+ response=(f'HTTP/1.0 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n'
+           f'Cache-Control: no-store\r\nConnection: close\r\nContent-Length: {len(body)}\r\n\r\n').encode()+body
+ rows=[','.join(map(str,response[i:i+24])) for i in range(0,len(response),24)]
+ (build/'analyzer_http.h').write_text('static const unsigned char analyzer_http[]={\n'+',\n'.join(rows)+'\n};\n')
+
 include=['Core/Inc','Application','Application/board','Application/ui','LWIP/Target','LWIP/App','Drivers/STM32H7xx_HAL_Driver/Inc','Drivers/STM32H7xx_HAL_Driver/Inc/Legacy','Drivers/CMSIS/Include','Drivers/CMSIS/Device/ST/STM32H7xx/Include','Drivers/BSP/Components/lan8742','Middlewares/Third_Party/LwIP/src/include']
 flags=['-mcpu=cortex-m7','-mthumb','-mfpu=fpv5-d16','-mfloat-abi=hard','-DSTM32H753xx','-DUSE_HAL_DRIVER','-Og','-g3','-ffunction-sections','-fdata-sections','-fno-common']+['-I'+str(root/p) for p in include]
 hal=['hal_dac','hal_dac_ex','hal_adc','hal_adc_ex','hal_tim','hal_tim_ex','hal','hal_cortex','hal_dma','hal_dma_ex','hal_eth','hal_exti','hal_flash','hal_flash_ex','hal_gpio','hal_pwr','hal_pwr_ex','hal_rcc','hal_rcc_ex','hal_uart','hal_uart_ex']
@@ -19,9 +30,17 @@ lw=root/'Middlewares/Third_Party/LwIP/src'
 sources+=list((lw/'core').glob('*.c'))+list((lw/'core/ipv4').glob('*.c'))
 sources += [lw/'netif/ethernet.c',lw/'apps/http/fs.c',lw/'apps/http/httpd.c']
 sources += list((root/'Core/Startup').glob('*.s'))
+if production:
+ sources.remove(root/'Application/ui/web_files.c')
+ sources.extend(p for p in (production/'Application').rglob('*.c') if 'tests' not in p.parts)
+ flags.append('-I'+str(build))
+
 def compile_one(source):
- obj=build/('_'.join(source.relative_to(root).parts)+'.o')
- own=source.relative_to(root).parts[0] in ('Application','LWIP') and source.name!='ethernetif.c'
+ shared=source.is_relative_to(root)
+ relative=source.relative_to(root if shared else production)
+ prefix='' if shared else 'mvp_'
+ obj=build/(prefix+'_'.join(relative.parts)+'.o')
+ own=relative.parts[0] in ('Application','LWIP') and source.name!='ethernetif.c'
  opts=flags+(['-std=c11','-Wall','-Wextra'] if source.suffix=='.c' else [])+(['-Werror'] if own else [])
  res=subprocess.run([str(compiler)]+opts+['-c',str(source),'-o',str(obj)],capture_output=True,text=True)
  return res.returncode,res.stdout+res.stderr,obj
@@ -30,9 +49,9 @@ errors=[x for x in results if x[0]]
 for _,message,_ in results:
  if message:print(message)
 if errors:raise SystemExit(str(len(errors))+' compilation failures')
-elf=build/'MVP_H753_Hardware_Bench.elf'
+elf=build/(target+'.elf')
 rsp=build/'objects.rsp';rsp.write_text('\n'.join('"'+str(x[2]).replace('\\','/')+'"' for x in results))
-cmd=[str(compiler)]+flags[:4]+['--specs=nano.specs','--specs=nosys.specs','-T'+str(root/'STM32H753ZITX_FLASH.ld'),'-Wl,--gc-sections','-Wl,--print-memory-usage','-Wl,-Map='+str(build/'MVP_H753_Hardware_Bench.map'),'@'+str(rsp),'-Wl,--start-group','-lc','-lm','-lnosys','-Wl,--end-group','-o',str(elf)]
+cmd=[str(compiler)]+flags[:4]+['--specs=nano.specs','--specs=nosys.specs','-T'+str(root/'STM32H753ZITX_FLASH.ld'),'-Wl,--gc-sections','-Wl,--print-memory-usage','-Wl,-Map='+str(build/(target+'.map')),'@'+str(rsp),'-Wl,--start-group','-lc','-lm','-lnosys','-Wl,--end-group','-o',str(elf)]
 subprocess.run(cmd,check=True)
 subprocess.run([str(compiler.with_name('arm-none-eabi-size'+compiler.suffix)),str(elf)],check=True)
 subprocess.run([str(compiler.with_name('arm-none-eabi-objcopy'+compiler.suffix)),'-O','binary',str(elf),str(elf.with_suffix('.bin'))],check=True)

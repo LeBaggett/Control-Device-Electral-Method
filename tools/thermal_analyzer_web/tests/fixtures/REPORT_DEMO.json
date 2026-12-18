@@ -1,6 +1,5 @@
 {
   "status": "completed",
-
   "session_id": 23,
   "lot_id": 10,
   "mode": 1,
@@ -26,7 +25,8 @@
       "phase": 1,
       "vf_mv": 560,
       "temp_tenths": 449,
-      "current_ua": 2000
+      "current_ua": 2000,
+      "point": "HOT"
     },
     {
       "elapsed_ms": 1110,
@@ -35,5 +35,16 @@
       "temp_tenths": 430,
       "current_ua": 2000
     }
-  ]
+  ],
+  "conditions": {
+    "baseline_tj_c": 25,
+    "measurement_set_ua": 2000,
+    "heating_set_ua": 758000,
+    "heating_voltage_mv": 850,
+    "ambient_c": 24,
+    "steady_state": true,
+    "heat_requested_ms": 1000,
+    "heat_actual_ms": 1000,
+    "delay_first_us": 30
+  }
 }
