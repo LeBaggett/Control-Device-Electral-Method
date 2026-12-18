@@ -69,6 +69,14 @@
 #define BENCH_N1040_ADDR1 247U
 #define BENCH_N1040_ADDR2 246U
 #define BENCH_N1040_ADDR3 245U
+/* Reserved on the NOVUS RS485 bus. No queries or commands are sent to this node. */
+#define MVP_OVEN_RS485_ADDRESS 244U
+#if MVP_OVEN_RS485_ADDRESS < 1 || MVP_OVEN_RS485_ADDRESS > 247 || \
+    MVP_OVEN_RS485_ADDRESS == BENCH_N1040_ADDR1 || \
+    MVP_OVEN_RS485_ADDRESS == BENCH_N1040_ADDR2 || \
+    MVP_OVEN_RS485_ADDRESS == BENCH_N1040_ADDR3
+#error "Invalid reserved oven Modbus address"
+#endif
 /* Bench experiment: set 0 and rebuild/flash to restore the prior cadence.
  * Stable pre-experiment source: c58b296. UART baud and safety limits unchanged. */
 #define BENCH_N1040_FAST_POLL 1U
@@ -224,6 +232,10 @@
 #ifdef THERMA_PRODUCTION
 /* NOVUS assigned to the DUT case in the production wiring. */
 #define MVP_CASE_NOVUS_ADDRESS 247U
+#define MVP_K_TARGET_BAND_TENTHS 5
+#define MVP_K_DWELL_MS 10000U
+#define MVP_K_POINT_TIMEOUT_MS 600000U
+#define MVP_K_MEASUREMENT_SOURCE_MA 250U /* Source 1 preset; PD14 stays in measurement. */
 #define MVP_CASE_LIMIT_TOLERANCE_TENTHS 10  /* +1.0 C, clamped to the hard maximum. */
 #if MVP_CASE_LIMIT_TOLERANCE_TENTHS < 0 || MVP_CASE_LIMIT_TOLERANCE_TENTHS > 20
 #error "Case limit tolerance must be between 0 and 2.0 C"

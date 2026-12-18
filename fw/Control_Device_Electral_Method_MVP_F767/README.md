@@ -12,7 +12,7 @@ histórico de sessões reais.
 
 O alvo mantém a potência bloqueada. A rotina TSP das duas fontes está ligada
 aos drivers e rejeita partida enquanto as saídas estiverem bloqueadas.
-A calibração de K continua indisponível. As rotinas da
+A calibração de K coleta Vf e temperatura reais em patamares manuais. As rotinas da
 bancada continuam disponíveis no build padrão.
 
 ## Selecao das fontes
@@ -72,3 +72,37 @@ precisa ser caracterizada. Configure a sensibilidade em
 `BENCH_CURRENT_UV_PER_A` e o zero em `BENCH_CURRENT_ZERO_UV`. Com
 sensibilidade zero, a corrente fica indisponivel e o mapa legado
 exibe zero. A sessao preserva internamente a validade de cada amostra. O catalogo web ainda depende do historico persistente.
+
+## Calibracao K com estufa em modo manual
+
+O firmware reserva o endereco Modbus 244 para a estufa no barramento
+dos NOVUS. A reserva nao adiciona consultas e o DAC da estufa fica
+desligado. No modo atual, o operador regula a estufa externamente.
+
+A Delta usa o comando de iniciar K e a faixa/intervalo ja previstos no
+mapa 4. A case no NOVUS 247 deve permanecer por 10 s dentro de ±0,5 °C
+do patamar. O passo precisa ser maior que 1,0 °C para evitar faixas
+sobrepostas. O firmware coleta Vf em modo medicao, com a fonte 1
+selecionada. Apos o ultimo ponto, corta as fontes e publica o K para
+revisao. Falha 23 significa que um patamar excedeu o prazo de 10 min.
+Os parametros ficam no header unificado.
+
+## Historico na Delta
+
+A memoria persistente da IHM e o destino escolhido para os ensaios.
+O STM32 continua escravo Modbus no enlace com a Delta. A IHM precisa
+ler a sessao concluida e confirmar a gravacao por meio de sua aplicacao.
+O MPU nao acessa o armazenamento interno da Delta por um offset Modbus.
+
+Para o primeiro prototipo de exportacao, a aplicacao da Delta pode ler
+estado, ID e contagem nos offsets 77 a 83, escrever cada indice no
+offset 96 e ler os dados nos offsets 88 a 95. Compare o ID e o resultado
+antes e depois da leitura para detectar a substituicao da sessao. O mapa
+atual mantem apenas a sessao mais recente em RAM. Arquivar de forma
+confiavel apos reconectar exige uma fila ou um protocolo de confirmacao.
+
+O Analyzer precisa de uma interface adicional para listar e recuperar
+os arquivos persistentes. Com a Delta como unico armazenamento, os
+arquivos dependem da Delta acessivel. A consulta pelo Analyzer pode
+continuar independente da tela aberta na IHM. Consulta com a IHM
+desligada requer uma copia em outro meio.

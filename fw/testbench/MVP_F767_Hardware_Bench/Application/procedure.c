@@ -40,7 +40,8 @@ static struct {
     int16_t candidate, saved_k, sensor_offsets[3];
     uint32_t since, started, switched;
 #ifdef THERMA_PRODUCTION
-    uint32_t baseline_block;
+    uint32_t baseline_block, stable_since;
+    bool stable;
 #endif
     sample_t samples[BENCH_SESSION_SAMPLES];
 } p;
@@ -59,7 +60,7 @@ void procedure_init(void)
 static void finish(uint16_t outcome,uint32_t now)
 {
 #ifdef THERMA_PRODUCTION
-    if(p.operation==TSP){
+    if(p.operation==TSP || p.operation==K_CAL){
         const bool adc_ok=mvp_tsp_switch_stop();
         const bool dac_ok=source2_session_stop();
         if(!adc_ok || !dac_ok){
@@ -133,8 +134,7 @@ static uint16_t start(uint16_t operation,uint32_t now)
     if(p.state!=IDLE)return BAD_STATE;
     if(p.simulated_fault)return BAD_STATE;
 #ifdef THERMA_PRODUCTION
-    if(operation==K_CAL)return BAD_STATE;
-    if(operation==TSP && (!MVP_SOURCES_GPIO_ENABLED || !MVP_TSP_SWITCH_GPIO_ENABLED)){
+    if(operation!=SENSOR && (!MVP_SOURCES_GPIO_ENABLED || !MVP_TSP_SWITCH_GPIO_ENABLED)){
         p.fault=21;
         return BAD_STATE;
     }
@@ -179,6 +179,13 @@ static uint16_t start(uint16_t operation,uint32_t now)
         unsigned span=(unsigned)((int16_t)f[HMI_REG_CAL_MAX-HMI_REG_COMMAND]-(int16_t)f[HMI_REG_CAL_MIN-HMI_REG_COMMAND]);
         if(span%f[HMI_REG_CAL_STEP-HMI_REG_COMMAND] || span/f[HMI_REG_CAL_STEP-HMI_REG_COMMAND]+1U<3U || span/f[HMI_REG_CAL_STEP-HMI_REG_COMMAND]+1U>BENCH_SIM_MAX_POINTS)
             return BAD_PARAMETERS;
+#ifdef THERMA_PRODUCTION
+        if(f[HMI_REG_CAL_STEP-HMI_REG_COMMAND]<=2U*MVP_K_TARGET_BAND_TENTHS)
+            return BAD_PARAMETERS;
+        const uint16_t fault=procedure_case_interlock(p.configured_limit,now);
+        if(fault){p.fault=fault;return BAD_STATE;}
+        p.stable=false;
+#endif
         memcpy(p.active,f,sizeof(p.active));
     }else{
         if(f[HMI_REG_SENSOR_CHANNEL-HMI_REG_COMMAND]<1 || f[HMI_REG_SENSOR_CHANNEL-HMI_REG_COMMAND]>3 || (int16_t)f[HMI_REG_SENSOR_REFERENCE-HMI_REG_COMMAND]<BENCH_SIM_CAL_MIN_TENTHS ||
@@ -226,7 +233,7 @@ static uint16_t command(uint16_t cmd,uint32_t now)
     case ACK_FAULT:
         if(p.state!=FAULT || p.simulated_fault)return BAD_STATE;
 #ifdef THERMA_PRODUCTION
-        if(p.operation==TSP && (procedure_case_interlock(p.active_limit,now) ||
+        if((p.operation==TSP || p.operation==K_CAL) && (procedure_case_interlock(p.active_limit,now) ||
            (p.fault==20U && !g_adc_debug.valid) || p.fault==22U))return BAD_STATE;
 #endif
         enter(IDLE,now);
@@ -293,7 +300,7 @@ static void fit_calibration(uint32_t now)
     }
     float quality=sst>0?1.0f-sse/sst:0;
     p.fit_r2=quality>0?(uint16_t)(10000.0f*quality+0.5f):0;
-    p.fit_residual_uv=(uint16_t)(peak*1000.0f+0.5f);
+    p.fit_residual_uv=peak>=65.535f?UINT16_MAX:(uint16_t)(peak*1000.0f+0.5f);
     p.candidate=(int16_t)(k-0.5f);
     enter(REVIEW,now);
 }
@@ -312,6 +319,78 @@ static void tsp_live_sample(uint32_t now,uint16_t mv,int16_t temperature,uint16_
     const unsigned index=p.count;
     sample(now,mv,temperature,ua,phase);
     if(p.count>index)p.samples[index].current_valid=valid;
+}
+
+static void k_real_step(uint32_t now)
+{
+    if(p.state==REVIEW)return;
+    const uint16_t fault=procedure_case_interlock(p.active_limit,now);
+    int32_t pv;
+    if(fault || !read_novus_celsius(MVP_CASE_NOVUS_ADDRESS,now,&pv)){
+        tsp_fail(fault?fault:19U,now);
+        return;
+    }
+    pv+=procedure_temperature_offset(247U-MVP_CASE_NOVUS_ADDRESS);
+    const uint32_t age=now-p.since;
+
+    switch(p.state){
+    case PREPARE:
+        if(!mvp_sources_begin(1U,MVP_K_MEASUREMENT_SOURCE_MA,now)){
+            tsp_fail(21,now);
+            return;
+        }
+        enter(SELECT_SOURCE,now);
+        break;
+    case SELECT_SOURCE:
+        if(age>1000U){tsp_fail(21,now);return;}
+        if(mvp_sources_step(now,false)){
+            p.selected_source=1;
+            p.relay_on=1;
+            p.stable=false;
+            enter(STABILIZE,now);
+        }
+        break;
+    case STABILIZE:{
+        if(age>MVP_K_POINT_TIMEOUT_MS){tsp_fail(23,now);return;}
+        if(!g_adc_debug.valid){
+            if(age>500U)tsp_fail(20,now);
+            return;
+        }
+        const int32_t target=(int16_t)p.active[HMI_REG_CAL_MIN-HMI_REG_COMMAND]+
+            (int32_t)p.point*p.active[HMI_REG_CAL_STEP-HMI_REG_COMMAND];
+        if(pv<target-MVP_K_TARGET_BAND_TENTHS || pv>target+MVP_K_TARGET_BAND_TENTHS){
+            p.stable=false;
+            return;
+        }
+        if(!p.stable){
+            p.stable=true;
+            p.stable_since=now;
+            p.baseline_block=g_adc_debug.blocks;
+            return;
+        }
+        if(now-p.stable_since<MVP_K_DWELL_MS || g_adc_debug.blocks-p.baseline_block<2U)return;
+        if(!g_adc_debug.millivolts || g_adc_debug.max_raw>=4095U){
+            tsp_fail(20,now);
+            return;
+        }
+        tsp_live_sample(now,(uint16_t)g_adc_debug.millivolts,(int16_t)pv,1);
+        if(p.state==FAULT)return;
+        ++p.point;
+        if(target==(int16_t)p.active[HMI_REG_CAL_MAX-HMI_REG_COMMAND]){
+            if(!mvp_tsp_switch_stop()){tsp_fail(20,now);return;}
+            p.selected_source=0;
+            p.relay_on=0;
+            fit_calibration(now);
+        }else{
+            p.stable=false;
+            enter(STABILIZE,now);
+        }
+        break;
+    }
+    default:
+        tsp_fail(21,now);
+        break;
+    }
 }
 
 static void tsp_real_step(uint32_t now)
@@ -409,6 +488,10 @@ void procedure_step(uint32_t now)
 #ifdef THERMA_PRODUCTION
     if(p.operation==TSP){
         tsp_real_step(now);
+        return;
+    }
+    if(p.operation==K_CAL){
+        k_real_step(now);
         return;
     }
 #endif
