@@ -1,3 +1,4 @@
+#include "hmi_register_map.h"
 #include "source2.h"
 #include "source2_port.h"
 #include "bench_config.h"
@@ -46,7 +47,7 @@ void source2_step(uint32_t now){
  }
 }
 uint8_t source2_write(uint16_t offset,uint16_t value,uint32_t now){
- if(offset==58U){
+ if(offset==HMI_REG_SOURCE2_REQUEST_MA){
   if(value>BENCH_SOURCE2_MAX_MA){g_source2_debug.last_error=SOURCE2_RANGE;return 3;}
   /* Idempotent retry must not disturb an already enabled setpoint. */
   if(value!=g_source2_debug.requested_ma){
@@ -55,7 +56,7 @@ uint8_t source2_write(uint16_t offset,uint16_t value,uint32_t now){
   }
   return 0;
  }
- if(offset!=59U)return 2;
+ if(offset!=HMI_REG_SOURCE2_ENABLE)return 2;
  if(value>1U){g_source2_debug.last_error=SOURCE2_RANGE;return 3;}
  if(!value)return stop(SOURCE2_OK)?0:4;
  if(!BENCH_SOURCE2_DAC_UNLOCKED){g_source2_debug.last_error=SOURCE2_INTERLOCK;return 4;}

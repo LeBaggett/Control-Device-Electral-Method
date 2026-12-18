@@ -1,3 +1,4 @@
+#include "hmi_register_map.h"
 #include "modbus_slave.h"
 #include "modbus_read.h"
 #include <string.h>
@@ -26,8 +27,8 @@ size_t mb_slave_handle(const uint8_t *q,size_t n,uint8_t address,const uint16_t 
   else{offset=((uint16_t)q[2]<<8)|q[3];value=((uint16_t)q[7]<<8)|q[8];}
  }
  if(!exception){
-  if(offset>=count || (offset!=58U && offset!=59U &&
-     !(offset>=64U && offset<=75U) && offset!=96U && offset!=97U && offset!=102U))exception=2;
+  if(offset>=count || (offset!=HMI_REG_SOURCE2_REQUEST_MA && offset!=HMI_REG_SOURCE2_ENABLE &&
+     !(offset>=HMI_REG_COMMAND && offset<=HMI_REG_SEQUENCE) && offset!=HMI_REG_SELECT_SAMPLE && offset!=HMI_REG_FAULT_INPUT && offset!=HMI_REG_DUT_LIMIT))exception=2;
   else if(!writer)exception=1;
   else exception=writer(offset,value,now);
  }

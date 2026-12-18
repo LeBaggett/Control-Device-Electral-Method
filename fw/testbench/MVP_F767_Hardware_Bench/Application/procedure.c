@@ -1,4 +1,5 @@
 #include "procedure.h"
+#include "hmi_register_map.h"
 #include "bench_config.h"
 #ifdef THERMA_PRODUCTION
 #include "n1040.h"
@@ -14,7 +15,6 @@ enum { START_TSP=1, STOP, START_K, ACCEPT_K, DISCARD_K,
        PREVIEW_SENSOR, ACCEPT_SENSOR, ACK_FAULT, DISCARD_SENSOR };
 enum { NO_REPLY, ACCEPTED, BAD_STATE, BAD_PARAMETERS };
 enum { EMPTY, RUNNING, COMPLETE, CANCELLED, FAILED, SAVED, DISCARDED };
-enum { FORM=64, SEQUENCE=75, STATUS=76, SELECT_SAMPLE=96, FAULT_INPUT=97, DUT_LIMIT=102 };
 typedef struct {
     uint32_t time_ms;
     uint16_t vf_mv;
@@ -23,7 +23,7 @@ typedef struct {
     uint16_t phase;
 } sample_t;
 static struct {
-    uint16_t form[SEQUENCE-FORM], active[SEQUENCE-FORM];
+    uint16_t form[HMI_REG_SEQUENCE-HMI_REG_COMMAND], active[HMI_REG_SEQUENCE-HMI_REG_COMMAND];
     uint16_t seq, reply, state, operation, outcome, fault, simulated_fault;
     uint16_t session, count, point, selected, saved_lot;
     uint16_t fit_r2,fit_residual_uv;
@@ -100,25 +100,25 @@ static uint16_t start(uint16_t operation,uint32_t now)
                             p.configured_limit>BENCH_DUT_MAX_LIMIT_TENTHS))
         return BAD_PARAMETERS;
     if(operation==TSP){
-        int16_t k=(int16_t)f[5];
-        if(!k && p.saved_lot==f[1])k=p.saved_k;
-        if(!f[1] || (f[2]!=1 && f[2]!=2) || !f[3] || !f[4] ||
-           f[4]>BENCH_SIM_MAX_HEAT_S || k>=0 ||
-           (f[2]==1 && (f[3]>BENCH_SIM_SOURCE1_MAX_MA || f[3]%BENCH_SIM_SOURCE1_STEP_MA)) ||
-           (f[2]==2 && f[3]>BENCH_SOURCE2_MAX_MA))return BAD_PARAMETERS;
+        int16_t k=(int16_t)f[HMI_REG_K-HMI_REG_COMMAND];
+        if(!k && p.saved_lot==f[HMI_REG_LOT-HMI_REG_COMMAND])k=p.saved_k;
+        if(!f[HMI_REG_LOT-HMI_REG_COMMAND] || (f[HMI_REG_SOURCE-HMI_REG_COMMAND]!=1 && f[HMI_REG_SOURCE-HMI_REG_COMMAND]!=2) || !f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND] || !f[HMI_REG_HEAT_S-HMI_REG_COMMAND] ||
+           f[HMI_REG_HEAT_S-HMI_REG_COMMAND]>BENCH_SIM_MAX_HEAT_S || k>=0 ||
+           (f[HMI_REG_SOURCE-HMI_REG_COMMAND]==1 && (f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND]>BENCH_SIM_SOURCE1_MAX_MA || f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND]%BENCH_SIM_SOURCE1_STEP_MA)) ||
+           (f[HMI_REG_SOURCE-HMI_REG_COMMAND]==2 && f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND]>BENCH_SOURCE2_MAX_MA))return BAD_PARAMETERS;
         memcpy(p.active,f,sizeof(p.active));
-        p.active[5]=(uint16_t)k;
+        p.active[HMI_REG_K-HMI_REG_COMMAND]=(uint16_t)k;
     }else if(operation==K_CAL){
-        if(!f[1] || (int16_t)f[6]<BENCH_SIM_CAL_MIN_TENTHS ||
-           (int16_t)f[7]>BENCH_SIM_CAL_MAX_TENTHS || (int16_t)f[7]>=p.configured_limit || f[8]==0 ||
-           (int16_t)f[7]<=(int16_t)f[6])return BAD_PARAMETERS;
-        unsigned span=(unsigned)((int16_t)f[7]-(int16_t)f[6]);
-        if(span%f[8] || span/f[8]+1U<3U || span/f[8]+1U>BENCH_SIM_MAX_POINTS)
+        if(!f[HMI_REG_LOT-HMI_REG_COMMAND] || (int16_t)f[HMI_REG_CAL_MIN-HMI_REG_COMMAND]<BENCH_SIM_CAL_MIN_TENTHS ||
+           (int16_t)f[HMI_REG_CAL_MAX-HMI_REG_COMMAND]>BENCH_SIM_CAL_MAX_TENTHS || (int16_t)f[HMI_REG_CAL_MAX-HMI_REG_COMMAND]>=p.configured_limit || f[HMI_REG_CAL_STEP-HMI_REG_COMMAND]==0 ||
+           (int16_t)f[HMI_REG_CAL_MAX-HMI_REG_COMMAND]<=(int16_t)f[HMI_REG_CAL_MIN-HMI_REG_COMMAND])return BAD_PARAMETERS;
+        unsigned span=(unsigned)((int16_t)f[HMI_REG_CAL_MAX-HMI_REG_COMMAND]-(int16_t)f[HMI_REG_CAL_MIN-HMI_REG_COMMAND]);
+        if(span%f[HMI_REG_CAL_STEP-HMI_REG_COMMAND] || span/f[HMI_REG_CAL_STEP-HMI_REG_COMMAND]+1U<3U || span/f[HMI_REG_CAL_STEP-HMI_REG_COMMAND]+1U>BENCH_SIM_MAX_POINTS)
             return BAD_PARAMETERS;
         memcpy(p.active,f,sizeof(p.active));
     }else{
-        if(f[9]<1 || f[9]>3 || (int16_t)f[10]<BENCH_SIM_CAL_MIN_TENTHS ||
-           (int16_t)f[10]>BENCH_SIM_CAL_MAX_TENTHS)return BAD_PARAMETERS;
+        if(f[HMI_REG_SENSOR_CHANNEL-HMI_REG_COMMAND]<1 || f[HMI_REG_SENSOR_CHANNEL-HMI_REG_COMMAND]>3 || (int16_t)f[HMI_REG_SENSOR_REFERENCE-HMI_REG_COMMAND]<BENCH_SIM_CAL_MIN_TENTHS ||
+           (int16_t)f[HMI_REG_SENSOR_REFERENCE-HMI_REG_COMMAND]>BENCH_SIM_CAL_MAX_TENTHS)return BAD_PARAMETERS;
         memcpy(p.active,f,sizeof(p.active));
     }
     p.operation=operation;
@@ -144,13 +144,13 @@ static uint16_t command(uint16_t cmd,uint32_t now)
         return ACCEPTED;
     case ACCEPT_K:
         if(p.state!=REVIEW || p.operation!=K_CAL)return BAD_STATE;
-        p.saved_lot=p.active[1];
+        p.saved_lot=p.active[HMI_REG_LOT-HMI_REG_COMMAND];
         p.saved_k=p.candidate;
         finish(SAVED,now);
         return ACCEPTED;
     case ACCEPT_SENSOR:
         if(p.state!=REVIEW || p.operation!=SENSOR)return BAD_STATE;
-        p.sensor_offsets[p.active[9]-1]=p.candidate;
+        p.sensor_offsets[p.active[HMI_REG_SENSOR_CHANNEL-HMI_REG_COMMAND]-1]=p.candidate;
         finish(SAVED,now);
         return ACCEPTED;
     case DISCARD_K:
@@ -169,24 +169,24 @@ static uint16_t command(uint16_t cmd,uint32_t now)
 
 uint8_t procedure_write(uint16_t address,uint16_t value,uint32_t now)
 {
-    if(address>=FORM && address<SEQUENCE){
-        p.form[address-FORM]=value;
+    if(address>=HMI_REG_COMMAND && address<HMI_REG_SEQUENCE){
+        p.form[address-HMI_REG_COMMAND]=value;
         return 0;
     }
-    if(address==SEQUENCE){
+    if(address==HMI_REG_SEQUENCE){
         if(value==p.seq)return 0;
         if(value!=(uint16_t)(p.seq+1U))return 3;
         p.seq=value;
-        p.reply=command(p.form[0],now);
+        p.reply=command(p.form[HMI_REG_COMMAND-HMI_REG_COMMAND],now);
         return 0;
     }
-    if(address==SELECT_SAMPLE){p.selected=value;return 0;}
-    if(address==DUT_LIMIT){
+    if(address==HMI_REG_SELECT_SAMPLE){p.selected=value;return 0;}
+    if(address==HMI_REG_DUT_LIMIT){
         if((int16_t)value<=0 || (int16_t)value>BENCH_DUT_MAX_LIMIT_TENTHS)return 3;
         p.configured_limit=(int16_t)value;
         return 0;
     }
-    if(address==FAULT_INPUT){
+    if(address==HMI_REG_FAULT_INPUT){
 #ifdef THERMA_PRODUCTION
         return 2;
 #else
@@ -245,17 +245,17 @@ void procedure_step(uint32_t now)
         if(age<(p.operation==TSP?BENCH_RELAY_OFF_SETTLE_MS:BENCH_SIM_SETTLE_MS))return;
         if(p.operation==SENSOR){
 #ifdef THERMA_PRODUCTION
-            if(!sensor_offset(p.active[9]-1U,(int16_t)p.active[10],now,&p.candidate)){
+            if(!sensor_offset(p.active[HMI_REG_SENSOR_CHANNEL-HMI_REG_COMMAND]-1U,(int16_t)p.active[HMI_REG_SENSOR_REFERENCE-HMI_REG_COMMAND],now,&p.candidate)){
                 p.fault=19;
                 finish(FAILED,now);
                 break;
             }
 #else
-            p.candidate=(int16_t)p.active[10]-BENCH_SIM_AMBIENT_TENTHS;
+            p.candidate=(int16_t)p.active[HMI_REG_SENSOR_REFERENCE-HMI_REG_COMMAND]-BENCH_SIM_AMBIENT_TENTHS;
 #endif
             enter(REVIEW,now);
         }else if(p.operation==TSP){
-            p.selected_source=p.active[2];
+            p.selected_source=p.active[HMI_REG_SOURCE-HMI_REG_COMMAND];
             enter(SELECT_SOURCE,now);
         }else enter(STABILIZE,now);
         break;
@@ -273,7 +273,7 @@ void procedure_step(uint32_t now)
         break;
     case HEAT:{
         /* The test plant ramps by 20 °C over the requested heating time. */
-        uint32_t duration_ms=(uint32_t)p.active[4]*1000U;
+        uint32_t duration_ms=(uint32_t)p.active[HMI_REG_HEAT_S-HMI_REG_COMMAND]*1000U;
         uint32_t heating_ms=age<duration_ms?age:duration_ms;
         uint32_t temperature=BENCH_SIM_AMBIENT_TENTHS+200U*heating_ms/duration_ms;
         if(temperature>=(uint32_t)p.active_limit){
@@ -282,7 +282,7 @@ void procedure_step(uint32_t now)
             return;
         }
         if(age<duration_ms)return;
-        sample(now,0,BENCH_SIM_AMBIENT_TENTHS+200,(uint32_t)p.active[3]*1000U,2);
+        sample(now,0,BENCH_SIM_AMBIENT_TENTHS+200,(uint32_t)p.active[HMI_REG_CURRENT_MA-HMI_REG_COMMAND]*1000U,2);
         p.switched=now;
         p.mosfet_heat=0;
         if(p.state!=FAULT)enter(SWITCH,now);
@@ -304,11 +304,11 @@ void procedure_step(uint32_t now)
         if(age>=BENCH_SIM_SETTLE_MS)enter(MEASURE_POINT,now);
         break;
     case MEASURE_POINT:{
-        int16_t t=(int16_t)((int16_t)p.active[6]+p.point*p.active[8]);
+        int16_t t=(int16_t)((int16_t)p.active[HMI_REG_CAL_MIN-HMI_REG_COMMAND]+p.point*p.active[HMI_REG_CAL_STEP-HMI_REG_COMMAND]);
         sample(now,(uint16_t)(650-t/5),t,BENCH_SIM_MEASURE_UA,1);
         if(p.state==FAULT)return;
         ++p.point;
-        if(t==(int16_t)p.active[7])fit_calibration(now);
+        if(t==(int16_t)p.active[HMI_REG_CAL_MAX-HMI_REG_COMMAND])fit_calibration(now);
         else enter(STABILIZE,now);
         break;
     }
@@ -318,32 +318,32 @@ void procedure_step(uint32_t now)
 
 void procedure_snapshot(uint16_t *r)
 {
-    memcpy(&r[FORM],p.form,sizeof(p.form));
-    r[SEQUENCE]=p.seq;
-    r[STATUS]=p.reply;r[77]=p.state;r[78]=p.operation;r[79]=p.outcome;
-    r[80]=p.fault;r[81]=p.session;r[82]=p.count;r[83]=p.point;
-    r[84]=(uint16_t)p.candidate;
+    memcpy(&r[HMI_REG_COMMAND],p.form,sizeof(p.form));
+    r[HMI_REG_SEQUENCE]=p.seq;
+    r[HMI_REG_REPLY]=p.reply;r[HMI_REG_STATE]=p.state;r[HMI_REG_OPERATION]=p.operation;r[HMI_REG_OUTCOME]=p.outcome;
+    r[HMI_REG_FAULT]=p.fault;r[HMI_REG_SESSION]=p.session;r[HMI_REG_SAMPLE_COUNT]=p.count;r[HMI_REG_CAL_POINT]=p.point;
+    r[HMI_REG_CANDIDATE]=(uint16_t)p.candidate;
 #ifndef THERMA_PRODUCTION
-    r[85]=1;
+    r[HMI_REG_SIMULATED]=1;
 #else
-    r[85]=0;
+    r[HMI_REG_SIMULATED]=0;
 #endif
-    r[86]=p.saved_lot;r[87]=(uint16_t)p.saved_k;
+    r[HMI_REG_SAVED_LOT]=p.saved_lot;r[HMI_REG_SAVED_K]=(uint16_t)p.saved_k;
     if(p.selected<p.count){
         const sample_t *s=&p.samples[p.selected];
-        r[88]=(uint16_t)s->time_ms;r[89]=(uint16_t)(s->time_ms>>16);
-        r[90]=s->vf_mv;r[91]=(uint16_t)s->temp_tenths;
-        r[92]=(uint16_t)s->current_ua;r[93]=(uint16_t)(s->current_ua>>16);
-        r[94]=s->phase;r[95]=1;
+        r[HMI_REG_SAMPLE_TIME_LO]=(uint16_t)s->time_ms;r[HMI_REG_SAMPLE_TIME_HI]=(uint16_t)(s->time_ms>>16);
+        r[HMI_REG_SAMPLE_VF]=s->vf_mv;r[HMI_REG_SAMPLE_TEMPERATURE]=(uint16_t)s->temp_tenths;
+        r[HMI_REG_SAMPLE_CURRENT_LO]=(uint16_t)s->current_ua;r[HMI_REG_SAMPLE_CURRENT_HI]=(uint16_t)(s->current_ua>>16);
+        r[HMI_REG_SAMPLE_PHASE]=s->phase;r[HMI_REG_SAMPLE_VALID]=1;
     }
-    r[SELECT_SAMPLE]=p.selected;r[FAULT_INPUT]=p.simulated_fault;
-    r[98]=p.fit_r2;r[99]=p.fit_residual_uv;
-    r[DUT_LIMIT]=(uint16_t)p.configured_limit;
-    r[103]=(uint16_t)p.active_limit;
-    r[104]=(uint16_t)((p.relay_on?1U:0U)|(p.mosfet_heat?2U:0U)|(p.selected_source<<2));
+    r[HMI_REG_SELECT_SAMPLE]=p.selected;r[HMI_REG_FAULT_INPUT]=p.simulated_fault;
+    r[HMI_REG_FIT_R2]=p.fit_r2;r[HMI_REG_FIT_RESIDUAL]=p.fit_residual_uv;
+    r[HMI_REG_DUT_LIMIT]=(uint16_t)p.configured_limit;
+    r[HMI_REG_ACTIVE_LIMIT]=(uint16_t)p.active_limit;
+    r[HMI_REG_ACTUATION]=(uint16_t)((p.relay_on?1U:0U)|(p.mosfet_heat?2U:0U)|(p.selected_source<<2));
     if(p.operation==TSP && p.count>=2){
         uint32_t elapsed=p.switched-p.started;
-        r[100]=(uint16_t)elapsed;r[101]=(uint16_t)(elapsed>>16);
+        r[HMI_REG_SWITCH_TIME_LO]=(uint16_t)elapsed;r[HMI_REG_SWITCH_TIME_HI]=(uint16_t)(elapsed>>16);
     }
 }
 
@@ -358,8 +358,8 @@ int procedure_json(char *out,size_t capacity)
         "\"dut_limit_tenths\":%d,\"source1_step_ma\":%u,\"source1_max_ma\":%u}}",
         p.session,p.state,p.operation,p.outcome,p.fault,p.count,p.candidate,
         p.seq,p.reply,(unsigned long)(p.operation==TSP && p.count>=2?p.switched-p.started:0),
-        p.operation==TSP?p.active[2]:0,p.selected_source,
-        p.operation==TSP?p.active[3]:0,p.relay_on?"true":"false",
+        p.operation==TSP?p.active[HMI_REG_SOURCE-HMI_REG_COMMAND]:0,p.selected_source,
+        p.operation==TSP?p.active[HMI_REG_CURRENT_MA-HMI_REG_COMMAND]:0,p.relay_on?"true":"false",
         p.mosfet_heat?"true":"false",p.active_limit,
         BENCH_SIM_SOURCE1_STEP_MA,BENCH_SIM_SOURCE1_MAX_MA);
     return n>=0 && (size_t)n<capacity?n:-1;
@@ -374,7 +374,7 @@ int procedure_csv(char *out,size_t capacity)
         const sample_t *s=&p.samples[i];
         size_t remaining=capacity-(size_t)length;
         int n=snprintf(out+length,remaining,"%u,%u,%u,1,%d,%lu,%u,%u,%d,%lu\n",
-            p.session,p.active[1],p.operation,p.operation==TSP?(int16_t)p.active[5]:0,
+            p.session,p.active[HMI_REG_LOT-HMI_REG_COMMAND],p.operation,p.operation==TSP?(int16_t)p.active[HMI_REG_K-HMI_REG_COMMAND]:0,
             (unsigned long)s->time_ms,s->phase,s->vf_mv,
             s->temp_tenths,(unsigned long)s->current_ua);
         if(n<0 || (size_t)n>=remaining)return -1;
