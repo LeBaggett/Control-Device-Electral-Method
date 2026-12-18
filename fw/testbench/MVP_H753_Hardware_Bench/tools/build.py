@@ -32,8 +32,10 @@ sources += [lw/'netif/ethernet.c',lw/'apps/http/fs.c',lw/'apps/http/httpd.c']
 sources += list((root/'Core/Startup').glob('*.s'))
 if production:
  sources.remove(root/'Application/ui/web_files.c')
+ sources.remove(root/'Core/Src/main.c')
+ sources.append(production/'Core/Src/main.c')
  sources.extend(p for p in (production/'Application').rglob('*.c') if 'tests' not in p.parts)
- flags.append('-I'+str(build))
+ flags.extend(['-I'+str(build), '-I'+str(production/'Application/board')])
 
 def compile_one(source):
  shared=source.is_relative_to(root)
