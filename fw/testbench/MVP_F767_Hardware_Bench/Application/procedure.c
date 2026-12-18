@@ -110,16 +110,14 @@ static int sensor_offset(unsigned channel,int16_t reference,uint32_t now,int16_t
     return 1;
 }
 
-uint16_t procedure_case_interlock(int16_t limit_tenths,uint32_t now)
+uint16_t procedure_oven_interlock(int16_t limit_tenths,uint32_t now)
 {
     int32_t pv;
     if(limit_tenths<=0 || limit_tenths>BENCH_DUT_MAX_LIMIT_TENTHS ||
-       !read_novus_celsius(MVP_CASE_NOVUS_ADDRESS,now,&pv))return 19;
-    /* An offset must never hide an uncorrected reading at the ceiling. */
-    const int32_t adjusted=pv+procedure_temperature_offset(247U-MVP_CASE_NOVUS_ADDRESS);
-    int32_t cutoff=limit_tenths+MVP_CASE_LIMIT_TOLERANCE_TENTHS;
+       !read_novus_celsius(MVP_OVEN_RS485_ADDRESS,now,&pv))return 19;
+    int32_t cutoff=limit_tenths+MVP_OVEN_LIMIT_TOLERANCE_TENTHS;
     if(cutoff>BENCH_DUT_MAX_LIMIT_TENTHS)cutoff=BENCH_DUT_MAX_LIMIT_TENTHS;
-    return pv>=cutoff || adjusted>=cutoff ? 18 : 0;
+    return pv>=cutoff ? 18 : 0;
 }
 
 int16_t procedure_temperature_offset(unsigned channel)
@@ -168,7 +166,7 @@ static uint16_t start(uint16_t operation,uint32_t now)
         }
         uint8_t mask;
         if(!controlled && !mvp_source1_mask(f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND],&mask))return BAD_PARAMETERS;
-        const uint16_t fault=procedure_case_interlock(p.configured_limit,now);
+        const uint16_t fault=procedure_oven_interlock(p.configured_limit,now);
         if(fault){
             p.fault=fault;
             return BAD_STATE;
@@ -236,7 +234,7 @@ static uint16_t command(uint16_t cmd,uint32_t now)
     case ACK_FAULT:
         if(p.state!=FAULT || p.simulated_fault)return BAD_STATE;
 #ifdef THERMA_PRODUCTION
-        if(p.operation==TSP && (procedure_case_interlock(p.active_limit,now) ||
+        if(p.operation==TSP && (procedure_oven_interlock(p.active_limit,now) ||
            (p.fault==20U && !g_adc_debug.valid) || p.fault==22U))return BAD_STATE;
 #endif
         enter(IDLE,now);
@@ -329,14 +327,13 @@ static void tsp_real_step(uint32_t now)
     const uint32_t age=now-p.since;
     const unsigned source=p.active[HMI_REG_SOURCE-HMI_REG_COMMAND];
     const uint16_t milliamps=p.active[HMI_REG_CURRENT_MA-HMI_REG_COMMAND];
-    const uint16_t fault=procedure_case_interlock(p.active_limit,now);
-    int32_t case_pv;
-    if(fault || !read_novus_celsius(MVP_CASE_NOVUS_ADDRESS,now,&case_pv)){
+    const uint16_t fault=procedure_oven_interlock(p.active_limit,now);
+    int32_t oven_pv;
+    if(fault || !read_novus_celsius(MVP_OVEN_RS485_ADDRESS,now,&oven_pv)){
         tsp_fail(fault?fault:19U,now);
         return;
     }
-    const int16_t temperature=(int16_t)(case_pv+
-        procedure_temperature_offset(247U-MVP_CASE_NOVUS_ADDRESS));
+    const int16_t temperature=(int16_t)oven_pv;
 
     if(source==2U && p.state!=PREPARE && !source2_session_ready()){
         tsp_fail(22,now);

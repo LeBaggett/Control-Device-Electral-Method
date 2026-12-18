@@ -230,11 +230,9 @@
 #endif
 
 #ifdef THERMA_PRODUCTION
-/* NOVUS assigned to the DUT case in the production wiring. */
-#define MVP_CASE_NOVUS_ADDRESS 247U
-#define MVP_CASE_LIMIT_TOLERANCE_TENTHS 10  /* +1.0 C, clamped to the hard maximum. */
-#if MVP_CASE_LIMIT_TOLERANCE_TENTHS < 0 || MVP_CASE_LIMIT_TOLERANCE_TENTHS > 20
-#error "Case limit tolerance must be between 0 and 2.0 C"
+#define MVP_OVEN_LIMIT_TOLERANCE_TENTHS 10  /* +1.0 C, clamped to the hard maximum. */
+#if MVP_OVEN_LIMIT_TOLERANCE_TENTHS < 0 || MVP_OVEN_LIMIT_TOLERANCE_TENTHS > 20
+#error "Oven limit tolerance must be between 0 and 2.0 C"
 #endif
 /* Allow for the round-robin period with three instruments. */
 #define MVP_SENSOR_PV_MAX_AGE_MS 1500U
