@@ -6,6 +6,7 @@
 #include "adc_service.h"
 #include "mvp_sources.h"
 #include "mvp_tsp_switch.h"
+#include "source2.h"
 #endif
 #include <stdbool.h>
 #include <math.h>
@@ -55,9 +56,13 @@ void procedure_init(void)
 static void finish(uint16_t outcome,uint32_t now)
 {
 #ifdef THERMA_PRODUCTION
-    if(p.operation==TSP && !mvp_tsp_switch_stop()){
-        p.fault=20;
-        outcome=FAILED;
+    if(p.operation==TSP){
+        const bool adc_ok=mvp_tsp_switch_stop();
+        const bool dac_ok=source2_session_stop();
+        if(!adc_ok || !dac_ok){
+            p.fault=adc_ok?22U:20U;
+            outcome=FAILED;
+        }
     }
 #endif
     p.mosfet_heat=0;
@@ -148,13 +153,13 @@ static uint16_t start(uint16_t operation,uint32_t now)
 #endif
            (f[HMI_REG_SOURCE-HMI_REG_COMMAND]==2 && f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND]>BENCH_SOURCE2_MAX_MA))return BAD_PARAMETERS;
 #ifdef THERMA_PRODUCTION
-        /* Source 2 needs a session-owned DAC command before it can be armed. */
-        if(f[HMI_REG_SOURCE-HMI_REG_COMMAND]!=1U){
+        const bool controlled=f[HMI_REG_SOURCE-HMI_REG_COMMAND]==2U;
+        if(controlled && !BENCH_SOURCE2_DAC_UNLOCKED){
             p.fault=21;
             return BAD_STATE;
         }
         uint8_t mask;
-        if(!mvp_source1_mask(f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND],&mask))return BAD_PARAMETERS;
+        if(!controlled && !mvp_source1_mask(f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND],&mask))return BAD_PARAMETERS;
         const uint16_t fault=procedure_case_interlock(p.configured_limit,now);
         if(fault){
             p.fault=fault;
@@ -218,7 +223,7 @@ static uint16_t command(uint16_t cmd,uint32_t now)
         if(p.state!=FAULT || p.simulated_fault)return BAD_STATE;
 #ifdef THERMA_PRODUCTION
         if(p.operation==TSP && (procedure_case_interlock(p.active_limit,now) ||
-           (p.fault==20U && !g_adc_debug.valid)))return BAD_STATE;
+           (p.fault==20U && !g_adc_debug.valid) || p.fault==22U))return BAD_STATE;
 #endif
         enter(IDLE,now);
         return ACCEPTED;
@@ -299,6 +304,8 @@ static void tsp_fail(uint16_t fault,uint32_t now)
 static void tsp_real_step(uint32_t now)
 {
     const uint32_t age=now-p.since;
+    const unsigned source=p.active[HMI_REG_SOURCE-HMI_REG_COMMAND];
+    const uint16_t milliamps=p.active[HMI_REG_CURRENT_MA-HMI_REG_COMMAND];
     const uint16_t fault=procedure_case_interlock(p.active_limit,now);
     int32_t case_pv;
     if(fault || !read_novus_celsius(MVP_CASE_NOVUS_ADDRESS,now,&case_pv)){
@@ -308,18 +315,26 @@ static void tsp_real_step(uint32_t now)
     const int16_t temperature=(int16_t)(case_pv+
         procedure_temperature_offset(247U-MVP_CASE_NOVUS_ADDRESS));
 
+    if(source==2U && p.state!=PREPARE && !source2_session_ready()){
+        tsp_fail(22,now);
+        return;
+    }
     switch(p.state){
     case PREPARE:
-        if(!mvp_sources_begin(1U,p.active[HMI_REG_CURRENT_MA-HMI_REG_COMMAND],now)){
+        if(!mvp_sources_begin(source,milliamps,now)){
             tsp_fail(21,now);
+            return;
+        }
+        if(source==2U && !source2_session_start(milliamps)){
+            tsp_fail(22,now);
             return;
         }
         enter(SELECT_SOURCE,now);
         break;
     case SELECT_SOURCE:
         if(age>1000U){tsp_fail(21,now);return;}
-        if(mvp_sources_step(now,false)){
-            p.selected_source=1;
+        if(mvp_sources_step(now,source2_session_ready())){
+            p.selected_source=(uint16_t)source;
             p.relay_on=1;
             p.baseline_block=g_adc_debug.blocks;
             enter(BASELINE,now);

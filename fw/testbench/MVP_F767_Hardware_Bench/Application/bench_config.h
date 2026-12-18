@@ -12,6 +12,8 @@
  * Zero sensitivity leaves current unavailable while ADC diagnostics remain. */
 #define BENCH_CURRENT_UV_PER_A 0U
 #define BENCH_CURRENT_ZERO_UV 0U
+#define MVP_SOURCES_GPIO_ENABLED 0
+#define MVP_TSP_SWITCH_GPIO_ENABLED 0
 /* First circuit bring-up: keep locked until PA4 voltage is checked without DUT.
  * Override only for a deliberate electrical bench test; zero DAC is not a relay. */
 #ifndef BENCH_SOURCE2_DAC_UNLOCKED
@@ -21,7 +23,13 @@
 #define BENCH_SOURCE2_MAX_MV 2000U
 #define BENCH_SOURCE2_MAX_MA 1818U
 #define BENCH_SOURCE2_LINK_TIMEOUT_MS 5000U
-#if BENCH_SOURCE2_DAC_UNLOCKED != 0U || BENCH_SOURCE2_REFERENCE_MV < 2000U || BENCH_SOURCE2_REFERENCE_MV > 3600U
+#if BENCH_SOURCE2_DAC_UNLOCKED > 1U
+#error "Invalid DAC enable"
+#endif
+#if BENCH_SOURCE2_DAC_UNLOCKED && (!defined(THERMA_PRODUCTION) || !MVP_SOURCES_GPIO_ENABLED || !MVP_TSP_SWITCH_GPIO_ENABLED)
+#error "Source 2 requires the production TSP output drivers"
+#endif
+#if BENCH_SOURCE2_REFERENCE_MV < 2000U || BENCH_SOURCE2_REFERENCE_MV > 3600U
 #error "Invalid source 2 DAC lock/reference"
 #endif
 #if BENCH_SOURCE2_MAX_MV > 2000U || BENCH_SOURCE2_MAX_MV > BENCH_SOURCE2_REFERENCE_MV || BENCH_SOURCE2_MAX_MA > 1818U || BENCH_SOURCE2_LINK_TIMEOUT_MS < 1000U
@@ -184,9 +192,7 @@
 #define BENCH_SOURCE_SELECT_PIN GPIO_PIN_10
 
 /* MVP source routing. Verify PE7..PE12 against the shield before enabling. */
-#define MVP_SOURCES_GPIO_ENABLED 0
 /* PD14: HIGH selects measurement, LOW selects heating. */
-#define MVP_TSP_SWITCH_GPIO_ENABLED 0
 #define MVP_TSP_SWITCH_PORT GPIOD
 #define MVP_TSP_SWITCH_PIN BENCH_CURRENT_SELECT_PIN
 #define MVP_TSP_SWITCH_CLOCK_ENABLE() __HAL_RCC_GPIOD_CLK_ENABLE()

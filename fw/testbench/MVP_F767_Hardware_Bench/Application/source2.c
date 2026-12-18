@@ -6,6 +6,9 @@
 #include <string.h>
 volatile source2_debug_t g_source2_debug;
 static uint8_t ready;
+#ifdef THERMA_PRODUCTION
+static bool session_owned;
+#endif
 uint16_t source2_code_for_ma(uint16_t milliamps){
  /* Nominal circuit: Vdac[uV]=1100*I[mA]. Reference remains VDDA, not 2 V.
   * Floor the ceiling so rounding can NEVER command >2 V nominal. */
@@ -32,6 +35,9 @@ static int stop(unsigned reason){
 }
 void source2_init(uint32_t now){
  memset((void *)&g_source2_debug,0,sizeof(g_source2_debug));ready=0;
+#ifdef THERMA_PRODUCTION
+ session_owned=false;
+#endif
  g_source2_debug.last_link_ms=now;
  g_source2_debug.state=BENCH_SOURCE2_DAC_UNLOCKED?SOURCE2_OFF:SOURCE2_LOCKED;
  if(BENCH_SOURCE2_DAC_UNLOCKED){
@@ -41,12 +47,46 @@ void source2_init(uint32_t now){
  }
 }
 void source2_link_seen(uint32_t now){g_source2_debug.last_link_ms=now;}
+#ifdef THERMA_PRODUCTION
+bool source2_session_start(uint16_t milliamps){
+ if(!BENCH_SOURCE2_DAC_UNLOCKED || !ready || session_owned ||
+    g_source2_debug.state==SOURCE2_FAULT || !milliamps ||
+    milliamps>BENCH_SOURCE2_MAX_MA)return false;
+ session_owned=true;
+ if(!apply(source2_code_for_ma(milliamps)))return false;
+ g_source2_debug.requested_ma=milliamps;
+ g_source2_debug.enabled=1;
+ g_source2_debug.state=SOURCE2_ON;
+ g_source2_debug.last_error=SOURCE2_OK;
+ return true;
+}
+
+bool source2_session_ready(void){
+ return session_owned && g_source2_debug.enabled &&
+        g_source2_debug.state==SOURCE2_ON && !g_source2_debug.hal_status;
+}
+
+bool source2_session_stop(void){
+ if(!session_owned)return true;
+ const bool stopped=stop(SOURCE2_OK);
+ if(stopped)session_owned=false;
+ return stopped;
+}
+#endif
+
 void source2_step(uint32_t now){
+#ifdef THERMA_PRODUCTION
+ if(session_owned)return;
+#endif
  if(g_source2_debug.enabled && (uint32_t)(now-g_source2_debug.last_link_ms)>=BENCH_SOURCE2_LINK_TIMEOUT_MS){
   g_source2_debug.link_timeouts++;(void)stop(SOURCE2_TIMEOUT);
  }
 }
 uint8_t source2_write(uint16_t offset,uint16_t value,uint32_t now){
+#ifdef THERMA_PRODUCTION
+ (void)offset; (void)value; (void)now;
+ return 4;
+#else
  if(offset==HMI_REG_SOURCE2_REQUEST_MA){
   if(value>BENCH_SOURCE2_MAX_MA){g_source2_debug.last_error=SOURCE2_RANGE;return 3;}
   /* Idempotent retry must not disturb an already enabled setpoint. */
@@ -65,6 +105,7 @@ uint8_t source2_write(uint16_t offset,uint16_t value,uint32_t now){
  if(!apply(source2_code_for_ma((uint16_t)g_source2_debug.requested_ma)))return 4;
  g_source2_debug.enabled=1;g_source2_debug.state=SOURCE2_ON;g_source2_debug.last_error=SOURCE2_OK;
  source2_link_seen(now);return 0;
+#endif
 }
 int source2_json(char *out,size_t capacity){
  if(!out || !capacity)return -1;

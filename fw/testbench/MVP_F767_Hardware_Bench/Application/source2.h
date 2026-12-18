@@ -2,6 +2,7 @@
 #define BENCH_SOURCE2_H
 #include <stdint.h>
 #include <stddef.h>
+#include <stdbool.h>
 enum {SOURCE2_LOCKED=0,SOURCE2_OFF=1,SOURCE2_ON=2,SOURCE2_FAULT=3};
 enum {SOURCE2_OK=0,SOURCE2_RANGE=1,SOURCE2_INTERLOCK=2,SOURCE2_DAC_ERROR=3,SOURCE2_TIMEOUT=4,SOURCE2_ZERO_REQUEST=5};
 typedef struct {
@@ -16,4 +17,9 @@ void source2_link_seen(uint32_t now);
 uint8_t source2_write(uint16_t offset,uint16_t value,uint32_t now);
 uint16_t source2_code_for_ma(uint16_t milliamps);
 int source2_json(char *out,size_t capacity);
+#ifdef THERMA_PRODUCTION
+bool source2_session_start(uint16_t milliamps);
+bool source2_session_ready(void);
+bool source2_session_stop(void);
+#endif
 #endif
