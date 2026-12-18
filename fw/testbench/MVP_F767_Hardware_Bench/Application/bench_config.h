@@ -174,6 +174,26 @@
 #define BENCH_DUT_ENABLE_PIN GPIO_PIN_15
 #define BENCH_SOURCE_SELECT_PIN GPIO_PIN_10
 
+/* MVP source routing. Verify PE7..PE12 against the shield before enabling. */
+#define MVP_SOURCES_GPIO_ENABLED 0
+#define MVP_SOURCES_CLOCK_ENABLE() do { \
+    __HAL_RCC_GPIOD_CLK_ENABLE(); __HAL_RCC_GPIOE_CLK_ENABLE(); \
+} while (0)
+#define MVP_SOURCE1_SELECTOR {GPIOD, BENCH_SOURCE_SELECT_PIN}
+#define MVP_SOURCE2_SELECTOR {GPIOE, GPIO_PIN_12}
+#define MVP_SUPPLY_RELAY {GPIOD, BENCH_DUT_ENABLE_PIN}
+#define MVP_BANK_RELAYS { \
+    {GPIOD, BENCH_SOURCE1_STEP_BIT0_PIN}, \
+    {GPIOD, BENCH_SOURCE1_STEP_BIT1_PIN}, \
+    {GPIOD, BENCH_SOURCE1_STEP_BIT2_PIN}, \
+    {GPIOE, GPIO_PIN_7}, {GPIOE, GPIO_PIN_8}, {GPIOE, GPIO_PIN_9}, \
+    {GPIOE, GPIO_PIN_10}, {GPIOE, GPIO_PIN_11} \
+}
+#define MVP_SOURCE1_TABLE { \
+    {250, 0xFF}, {500, 0x7F}, {750, 0x3F}, {1000, 0x1F}, \
+    {1250, 0x0F}, {1500, 0x07}, {1750, 0x03}, {2000, 0x01} \
+}
+
 /* Oven command reservation. Scaling/interface circuit to be confirmed. */
 #define BENCH_OVEN_DAC_PORT GPIOA
 #define BENCH_OVEN_DAC_PIN GPIO_PIN_5

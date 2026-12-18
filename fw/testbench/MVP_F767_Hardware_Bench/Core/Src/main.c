@@ -8,12 +8,18 @@
 #include "adc_service.h"
 #include "source2.h"
 #include "procedure.h"
+#ifdef THERMA_PRODUCTION
+#include "mvp_sources.h"
+#endif
 int main(void) {
  /* Stage 1 uses I-cache only. D-cache deliberately OFF to isolate DMA issues.
   * DMA descriptors/RX pool/heap are still explicitly placed in dedicated SRAM1 regions.
   * Enabling D-cache requires its own cache/MPU validation in the next stage. */
  SCB_EnableICache();HAL_Init();bench_diag_init(HAL_GetTick());g_bench_debug.boot_stage=1;
  bench_board_init();g_bench_debug.boot_stage=3;
+#ifdef THERMA_PRODUCTION
+ mvp_sources_init();
+#endif
  /* Load the optional DAC's zero command immediately after clocks, before
   * network initialization. Locked builds do not configure the DAC pin. */
  source2_init(HAL_GetTick());procedure_init();adc_init();n1040_init(HAL_GetTick());hmi_init(HAL_GetTick());bench_net_init();
