@@ -1,5 +1,10 @@
 # Bancada temporária THERMA-2 — NUCLEO-F767ZI
 
+> Este diretório contém o testbench e os drivers compartilhados com o alvo
+> [MVP F767](../../Control_Device_Electral_Method_MVP_F767/README.md).
+> Os exemplos e planilhas antigas abaixo descrevem revisões de bancada.
+> Para a shield e o DOPSoft atuais, use as planilhas no diretório do MVP.
+
 Port do testbench H753 para STM32F767ZIT6U, placa MB1137. O hardware de destino do
 firmware principal continua sendo a NUCLEO-H753ZI. Esta bancada mantém Ethernet,
 NOVUS, IHM e ADC/DMA. Relés e aquecedor permanecem fora do teste. O DAC da fonte 2

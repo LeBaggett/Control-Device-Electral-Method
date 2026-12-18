@@ -1,5 +1,10 @@
 # Contrato IHM — bancada F767, mapa 4
 
+> O mapa 4 também é a base do MVP. Os endereços 0–104 foram
+> preservados. Para as extensões atuais e as restrições de escrita
+> em produção, use o [mapa DOPSoft e o contrato de arquivamento](../../../Control_Device_Electral_Method_MVP_F767/README.md).
+> Os trechos sobre simulação e injeção de falha referem-se ao testbench.
+
 A Delta é mestre Modbus RTU na UART4, estação 1, 9600, 8N1.
 O STM32 executa a sessão no superloop. A perda da IHM, da Ethernet ou de
 ambas preserva a sessão. Na reconexão, leia o estado e a última sequência

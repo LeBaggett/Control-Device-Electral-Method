@@ -1,5 +1,7 @@
 # Fonte 2: corrente digitada na IHM e comando DAC
 
+> Referência da bancada original. Para o firmware e o mapa em uso, consulte a [integração atual da Delta](../README.md).
+
 Firmware preparado: **0.4.3-web-voltage**, mapa **3**. Esta extensão preserva os endereços anteriores e usa as seis palavras que estavam reservadas. O projeto DPA não foi modificado automaticamente.
 
 ## Estado desta entrega

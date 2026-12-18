@@ -1,11 +1,12 @@
 # Contratos entre sistemas
 
-Especificação versionada da API HTTP e dos mapas Modbus.
+| Interface atual do MVP F767 | Referência |
+| --- | --- |
+| Delta mestre Modbus RTU pela UART4 | [Mapa DOPSoft](../../../fw/Control_Device_Electral_Method_MVP_F767/MAPA_DOPSOFT_F767_MVP.xlsx) |
+| Arquivamento e resposta ao Analyzer | [Protocolo Delta](../../../fw/Control_Device_Electral_Method_MVP_F767/ARQUIVAMENTO_DELTA.md) |
+| Shield e RS485 de sensores | [Pinagem F767](../../../fw/Control_Device_Electral_Method_MVP_F767/PINOUT_SHIELD_F767_MVP.xlsx) |
 
-Estado: estrutura inicial criada em 26/10/2026.
-
-Estabelecer unidades, timestamp, validade, códigos de erro e comandos idempotentes antes de implementar dois clientes.
-
-## Manutenção
-
-Implementações futuras devem manter as responsabilidades desta camada e atualizar este README com os arquivos efetivamente criados. Arquivos de outras gerações não devem ser copiados sem revisão de interfaces e premissas.
+O Analyzer usa `/api/reports` para o último ensaio em RAM e
+`/api/history` para consultar o histórico na Delta. Adicione o ID à rota
+para buscar o detalhe. A consulta persistente depende da resposta do
+projeto DOPSoft.

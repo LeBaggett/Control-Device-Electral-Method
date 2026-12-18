@@ -1,5 +1,9 @@
 # THERMA-2 para STM32F767ZIT6U
 
+- [Pinagem da shield F767](PINOUT_SHIELD_F767_MVP.xlsx)
+- [Mapa Modbus atualizado para a Delta](MAPA_DOPSOFT_F767_MVP.xlsx)
+- [Contrato de arquivamento e consulta](ARQUIVAMENTO_DELTA.md)
+
 Execute `python fw/testbench/MVP_F767_Hardware_Bench/tools/build.py --production`
 na raiz do repositório. O ELF e o BIN ficam em `Build/` nesta pasta.
 
@@ -47,8 +51,8 @@ rank do ADC e tem uma defasagem em relacao ao Vf.
 Apos `ADC_TSP_READY`, leia a janela com `adc_tsp_raw` e chame
 `adc_tsp_resume` para voltar ao monitoramento. A mesma recuperacao e
 necessaria apos `ADC_TSP_FAILED`. O atraso configurado referencia o
-disparo, incluindo a pequena latencia da escrita de GPIO ate o inicio
-do timer. Ele deve ser conferido no osciloscopio. O FSM do TSP registra a janela em RAM.
+disparo em relação ao início do timer. A latência entre a escrita do GPIO
+e o início da contagem deve ser medida separadamente. Ele deve ser conferido no osciloscopio. O FSM do TSP registra a janela em RAM.
 
 A interface `mvp_tsp_switch` liga a comutacao ao ADC. Ela exige a fonte
 pronta antes de selecionar aquecimento e corta as fontes se falhar ao
@@ -72,7 +76,7 @@ apos a comutacao ficam sem corrente, pois a resposta do sensor ainda
 precisa ser caracterizada. Configure a sensibilidade em
 `BENCH_CURRENT_UV_PER_A` e o zero em `BENCH_CURRENT_ZERO_UV`. Com
 sensibilidade zero, a corrente fica indisponivel e o mapa legado
-exibe zero. A sessao preserva internamente a validade de cada amostra. O catalogo web ainda depende do historico persistente.
+exibe zero. A sessao preserva internamente a validade de cada amostra.
 
 ## Calibração K com temperatura da estufa
 
@@ -90,7 +94,7 @@ falha 23. O mapa da Delta permanece o mesmo.
 A memoria persistente da IHM e o destino escolhido para os ensaios.
 O STM32 continua escravo Modbus no enlace com a Delta. A IHM precisa
 ler a sessao concluida e confirmar a gravacao por meio de sua aplicacao.
-O MPU nao acessa o armazenamento interno da Delta por um offset Modbus.
+O STM32 não acessa o armazenamento interno da Delta por um offset Modbus.
 
 O firmware disponibiliza uma cópia imutável do TSP concluído até receber
 confirmação da Delta. O fluxo e os endereços adicionais estão no

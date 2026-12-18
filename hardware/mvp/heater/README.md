@@ -1,5 +1,7 @@
 # Aquecedor externo
 
+> A estufa fica sem comando no firmware atual. O endereço 244 foi reservado na USART2/RS485. O registrador do valor de processo precisa ser identificado para a calibração K.
+
 Requisitos e interface de potência do aquecedor comandado pelo STM32.
 
 Estado: estrutura inicial criada em 26/10/2026.

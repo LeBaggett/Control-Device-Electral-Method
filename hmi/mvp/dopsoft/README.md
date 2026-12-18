@@ -1,5 +1,7 @@
 # DOPSoft · IHM da bancada CAIS
 
+> Referência da bancada original. Para o firmware e o mapa em uso, consulte a [integração atual da Delta](../README.md).
+
 Ponto de entrada para quem vai desenvolver as telas da **Delta DOP-107BV (800 × 480)**. O STM32 já publica as informações em um **mapa de registradores Modbus RTU**; os objetos do DOPSoft consultam esse mapa.
 
 **Firmware de referência:** `0.4.3-web-voltage`, mapa versão **3**. **Editor usado no projeto:** DOPSoft 4.00.16.

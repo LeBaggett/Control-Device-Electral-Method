@@ -1,5 +1,7 @@
 # Tela de bancada — Delta DOP-107BV / UART4
 
+> Referência da bancada original. Para o firmware e o mapa em uso, consulte a [integração atual da Delta](../../README.md).
+
 > **Revisão 0.4.0 / mapa 3:** a descrição anterior de somente leitura foi estendida para aceitar comandos somente em W40059/W40060. Os demais dados permanecem somente leitura. Consultar [guia da fonte 2](../../dopsoft/FONTE_2_CORRENTE.md) para objetos, escala, bloqueio inicial e limitações. Este documento preserva o histórico da primeira tela.
 
 ## Estado da entrega

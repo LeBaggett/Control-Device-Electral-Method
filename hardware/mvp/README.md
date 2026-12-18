@@ -1,5 +1,7 @@
 # Hardware do MVP
 
+> A shield do alvo em uso é a NUCLEO-F767ZI. Veja as planilhas e a lista de verificações no [MVP F767](../../fw/Control_Device_Electral_Method_MVP_F767/README.md).
+
 Dimensionamento do shield/placa de interface e fixture para a NUCLEO-H753ZI.
 
 Estado: estrutura inicial criada em 26/10/2026.

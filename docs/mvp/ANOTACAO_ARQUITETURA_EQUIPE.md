@@ -1,5 +1,7 @@
 # Anotação para a equipe - arquitetura e estratégias do MVP
 
+> Esta anotação descreve as decisões iniciais. Consulte a [arquitetura vigente do F767](README.md) para a revisão da equipe.
+
 Data: 26/10/2026. Estado: proposta de arquitetura, ainda sujeita às definições de hardware. Não descreve uma implementação concluída.
 
 ## Objetivo
