@@ -55,3 +55,9 @@ pronta antes de selecionar aquecimento e corta as fontes se falhar ao
 armar a captura. A parada tambem cancela a janela e tenta restaurar a
 aquisicao continua. O PD14 seleciona medicao em HIGH e aquecimento em LOW.
 O GPIO permanece desabilitado no build padrao.
+
+O NOVUS 247 mede a case do DUT. O intertravamento usa o teto em decimos
+de grau Celsius, rejeita leitura vencida ou invalida (falha 19) e sinaliza
+teto atingido (falha 18). Tanto a leitura bruta quanto a corrigida pelo
+offset podem disparar a protecao. O FSM de aquecimento deve chamar a
+checagem antes de habilitar a fonte e durante o aquecimento.

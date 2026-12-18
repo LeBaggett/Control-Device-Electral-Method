@@ -212,6 +212,8 @@
 #endif
 
 #ifdef THERMA_PRODUCTION
+/* NOVUS assigned to the DUT case in the production wiring. */
+#define MVP_CASE_NOVUS_ADDRESS 247U
 /* Allow for the round-robin period with three instruments. */
 #define MVP_SENSOR_PV_MAX_AGE_MS 1500U
 #define MVP_SENSOR_STATUS_MAX_AGE_MS 5000U

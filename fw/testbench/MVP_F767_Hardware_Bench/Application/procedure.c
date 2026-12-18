@@ -4,6 +4,7 @@
 #ifdef THERMA_PRODUCTION
 #include "n1040.h"
 #endif
+#include <stdbool.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -64,21 +65,38 @@ static void sample(uint32_t now,uint16_t mv,int16_t temp,uint32_t ua,uint16_t ph
 }
 
 #ifdef THERMA_PRODUCTION
-static int sensor_offset(unsigned channel, int16_t reference, uint32_t now, int16_t *offset)
+static bool read_novus_celsius(unsigned address,uint32_t now,int32_t *pv)
 {
-    const unsigned address=247U-channel;
     for(unsigned i=0;i<g_n1040_debug.count && i<N1040_MAX_NODES;i++){
         const n1040_node_t node=g_n1040_debug.node[i];
         if(node.address!=address)continue;
         if(!node.valid || !node.online || !node.pv_seen || !node.status_seen ||
            node.unit_fahrenheit || now-node.last_pv_ms>MVP_SENSOR_PV_MAX_AGE_MS ||
-           now-node.last_status_ms>MVP_SENSOR_STATUS_MAX_AGE_MS)return 0;
-        const int32_t correction=reference-node.pv_tenths;
-        if(correction<INT16_MIN || correction>INT16_MAX)return 0;
-        *offset=(int16_t)correction;
-        return 1;
+           now-node.last_status_ms>MVP_SENSOR_STATUS_MAX_AGE_MS)return false;
+        *pv=node.pv_tenths;
+        return true;
     }
-    return 0;
+    return false;
+}
+
+static int sensor_offset(unsigned channel,int16_t reference,uint32_t now,int16_t *offset)
+{
+    int32_t pv;
+    if(!read_novus_celsius(247U-channel,now,&pv))return 0;
+    const int32_t correction=reference-pv;
+    if(correction<INT16_MIN || correction>INT16_MAX)return 0;
+    *offset=(int16_t)correction;
+    return 1;
+}
+
+uint16_t procedure_case_interlock(int16_t limit_tenths,uint32_t now)
+{
+    int32_t pv;
+    if(limit_tenths<=0 || limit_tenths>BENCH_DUT_MAX_LIMIT_TENTHS ||
+       !read_novus_celsius(MVP_CASE_NOVUS_ADDRESS,now,&pv))return 19;
+    /* An offset must never hide an uncorrected reading at the ceiling. */
+    const int32_t adjusted=pv+procedure_temperature_offset(247U-MVP_CASE_NOVUS_ADDRESS);
+    return pv>=limit_tenths || adjusted>=limit_tenths ? 18 : 0;
 }
 
 int16_t procedure_temperature_offset(unsigned channel)
