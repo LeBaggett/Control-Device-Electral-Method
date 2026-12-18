@@ -56,12 +56,13 @@ armar a captura. A parada tambem cancela a janela e tenta restaurar a
 aquisicao continua. O PD14 seleciona medicao em HIGH e aquecimento em LOW.
 O GPIO permanece desabilitado no build padrao.
 
-O teto do TSP usa a temperatura da estufa no endereco 244. A leitura
-invalida ou vencida impede o inicio e gera falha 19. O corte sinaliza
-falha 18 ao atingir o teto da IHM mais 1,0 °C, limitado pelo maximo
-absoluto. O endereco 244 ainda nao e consultado, portanto o TSP esta
-bloqueado ate integrar a leitura. A temperatura nesse fluxo representa
-a estufa e nao deve ser usada para calcular Rθj-c.
+O TSP roda na still air. O teto usa o NOVUS 247, atribuído à case
+em `MVP_CASE_NOVUS_ADDRESS`. Leitura inválida ou vencida gera falha 19.
+O corte sinaliza falha 18 ao atingir o teto da IHM mais 1,0 °C, limitado
+pelo máximo absoluto. As amostras armazenam também as três leituras
+NOVUS, com validade individual. O ADC amostra Vf em alta velocidade.
+As temperaturas usam as últimas leituras RS485 válidas disponíveis
+e não têm a mesma resolução temporal do ADC.
 
 O mapa 4 publica os dados da sessao em RAM. Falha 20 corresponde a ADC
 ou captura e falha 21 a acionamento bloqueado ou indisponivel. Falha 22 sinaliza falha
@@ -77,8 +78,7 @@ exibe zero. A sessao preserva internamente a validade de cada amostra. O catalog
 
 O endereço 244 fica reservado para a estufa no barramento RS485 dos
 NOVUS. O firmware não comanda a estufa. O valor de processo (PV)
-lido da estufa será a referência dos pontos de calibração. A proteção de
-temperatura do TSP usa o PV da estufa. A calibração K não usa esse teto. A leitura válida da estufa permanece
+lido da estufa será a referência dos pontos de calibração. O TSP usa os NOVUS na still air. A calibração K não usa o teto do TSP. A leitura válida da estufa permanece
 necessária para aceitar um ponto de calibração.
 
 Enquanto o registrador, formato e escala do PV da estufa não estiverem

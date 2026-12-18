@@ -23,7 +23,7 @@
 static int report_response(struct fs_file *file,bool detail)
 {
  enum { HEADER_ROOM=192 };
- const size_t capacity=detail?512U+BENCH_SESSION_SAMPLES*128U:192U;
+ const size_t capacity=detail?512U+BENCH_SESSION_SAMPLES*176U:192U;
  char *data=mem_malloc(HEADER_ROOM+capacity);
  if(!data)return 0;
  char *body=data+HEADER_ROOM;

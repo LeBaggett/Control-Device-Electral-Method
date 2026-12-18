@@ -29,6 +29,8 @@ typedef struct {
     uint16_t phase;
 #ifdef THERMA_PRODUCTION
     bool current_valid;
+    int16_t novus_tenths[3];
+    uint8_t novus_valid;
 #endif
 } sample_t;
 static struct {
@@ -105,7 +107,7 @@ int procedure_report_detail(char *out,size_t capacity)
     if(!report_append(&cursor,&capacity,
         "{\"session_id\":%u,\"lot_id\":%u,\"status\":\"completed\","
         "\"simulated\":false,\"storage\":\"ram\",\"mode\":1,\"k_c_per_v\":%d,"
-        "\"conditions\":{\"temperature_role\":\"oven\",\"source\":%u,"
+        "\"conditions\":{\"temperature_role\":\"case\",\"source\":%u,"
         "\"heating_set_ua\":%lu,\"heat_requested_ms\":%lu,"
         "\"heating_voltage_mv\":%u,\"delay_first_us\":%u},\"samples\":[",
         (unsigned)archive.session,(unsigned)archive.lot,(int)archive.k,
@@ -115,14 +117,20 @@ int procedure_report_detail(char *out,size_t capacity)
     for(unsigned i=0;i<archive.count;i++){
         const sample_t *point=&archive.samples[i];
         char vf[8]="null",current[12]="null";
+        char temps[3][8]={"null","null","null"};
+        for(unsigned channel=0;channel<3U;channel++){
+            if(point->novus_valid & (1U<<channel))
+                (void)snprintf(temps[channel],sizeof(temps[channel]),"%d",
+                               (int)point->novus_tenths[channel]);
+        }
         if(point->phase==1U)(void)snprintf(vf,sizeof(vf),"%u",(unsigned)point->vf_mv);
         if(point->current_valid)
             (void)snprintf(current,sizeof(current),"%lu",(unsigned long)point->current_ua);
         if(!report_append(&cursor,&capacity,
             "%s{\"elapsed_ms\":%lu,\"phase\":%u,\"vf_mv\":%s,"
-            "\"temp_tenths\":%d,\"current_ua\":%s%s}",
+            "\"temp_tenths\":%d,\"current_ua\":%s,\"novus_tenths\":[%s,%s,%s]%s}",
             i?",":"",(unsigned long)point->time_ms,(unsigned)point->phase,
-            vf,(int)point->temp_tenths,current,i==2U?",\"point\":\"HOT\"":""))return -1;
+            vf,(int)point->temp_tenths,current,temps[0],temps[1],temps[2],i==2U?",\"point\":\"HOT\"":""))return -1;
     }
     return report_append(&cursor,&capacity,"]}")?(int)(cursor-out):-1;
 }
@@ -147,10 +155,13 @@ static void archive_snapshot(uint16_t *r)
     r[HMI_REG_ARCHIVE_TIME_LO]=(uint16_t)sample->time_ms;
     r[HMI_REG_ARCHIVE_TIME_HI]=(uint16_t)(sample->time_ms>>16);
     r[HMI_REG_ARCHIVE_VF]=sample->vf_mv;
-    r[HMI_REG_ARCHIVE_OVEN_TEMP]=(uint16_t)sample->temp_tenths;
+    r[HMI_REG_ARCHIVE_CASE_TEMP]=(uint16_t)sample->temp_tenths;
     r[HMI_REG_ARCHIVE_CURRENT_LO]=(uint16_t)sample->current_ua;
     r[HMI_REG_ARCHIVE_CURRENT_HI]=(uint16_t)(sample->current_ua>>16);
     r[HMI_REG_ARCHIVE_PHASE]=sample->phase;
+    r[HMI_REG_ARCHIVE_NOVUS_VALID]=sample->novus_valid;
+    for(unsigned i=0;i<3U;i++)
+        r[HMI_REG_ARCHIVE_NOVUS_1_TEMP+i]=(uint16_t)sample->novus_tenths[i];
     /* Bit 0: sample available. Bit 1: current available. Bit 2: first hot Vf. */
     r[HMI_REG_ARCHIVE_FLAGS]=(uint16_t)(1U | (sample->current_valid?2U:0U) |
                                       (archive.selected==2U?4U:0U));
@@ -228,14 +239,15 @@ static int sensor_offset(unsigned channel,int16_t reference,uint32_t now,int16_t
     return 1;
 }
 
-uint16_t procedure_oven_interlock(int16_t limit_tenths,uint32_t now)
+uint16_t procedure_case_interlock(int16_t limit_tenths,uint32_t now)
 {
     int32_t pv;
     if(limit_tenths<=0 || limit_tenths>BENCH_DUT_MAX_LIMIT_TENTHS ||
-       !read_novus_celsius(MVP_OVEN_RS485_ADDRESS,now,&pv))return 19;
-    int32_t cutoff=limit_tenths+MVP_OVEN_LIMIT_TOLERANCE_TENTHS;
+       !read_novus_celsius(MVP_CASE_NOVUS_ADDRESS,now,&pv))return 19;
+    int32_t cutoff=limit_tenths+MVP_CASE_LIMIT_TOLERANCE_TENTHS;
     if(cutoff>BENCH_DUT_MAX_LIMIT_TENTHS)cutoff=BENCH_DUT_MAX_LIMIT_TENTHS;
-    return pv>=cutoff ? 18 : 0;
+    const int32_t corrected=pv+procedure_temperature_offset(247U-MVP_CASE_NOVUS_ADDRESS);
+    return (pv>=cutoff || corrected>=cutoff)?18U:0U;
 }
 
 int16_t procedure_temperature_offset(unsigned channel)
@@ -288,7 +300,7 @@ static uint16_t start(uint16_t operation,uint32_t now)
         }
         uint8_t mask;
         if(!controlled && !mvp_source1_mask(f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND],&mask))return BAD_PARAMETERS;
-        const uint16_t fault=procedure_oven_interlock(p.configured_limit,now);
+        const uint16_t fault=procedure_case_interlock(p.configured_limit,now);
         if(fault){
             p.fault=fault;
             return BAD_STATE;
@@ -356,7 +368,7 @@ static uint16_t command(uint16_t cmd,uint32_t now)
     case ACK_FAULT:
         if(p.state!=FAULT || p.simulated_fault)return BAD_STATE;
 #ifdef THERMA_PRODUCTION
-        if(p.operation==TSP && (procedure_oven_interlock(p.active_limit,now) ||
+        if(p.operation==TSP && (procedure_case_interlock(p.active_limit,now) ||
            (p.fault==20U && !g_adc_debug.valid) || p.fault==22U))return BAD_STATE;
 #endif
         enter(IDLE,now);
@@ -450,13 +462,29 @@ static void tsp_fail(uint16_t fault,uint32_t now)
     finish(FAILED,now);
 }
 
+static void tsp_record_novus(sample_t *point,uint32_t now)
+{
+    static const unsigned addresses[]={BENCH_N1040_ADDR1,BENCH_N1040_ADDR2,BENCH_N1040_ADDR3};
+    for(unsigned i=0;i<3U;i++){
+        int32_t pv;
+        if(!read_novus_celsius(addresses[i],now,&pv))continue;
+        pv+=procedure_temperature_offset(247U-addresses[i]);
+        if(pv<INT16_MIN || pv>INT16_MAX)continue;
+        point->novus_tenths[i]=(int16_t)pv;
+        point->novus_valid|=(uint8_t)(1U<<i);
+    }
+}
+
 static void tsp_live_sample(uint32_t now,uint16_t mv,int16_t temperature,uint16_t phase)
 {
     uint32_t ua=0;
     const bool valid=adc_current_read_ua(&ua);
     const unsigned index=p.count;
     sample(now,mv,temperature,ua,phase);
-    if(p.count>index)p.samples[index].current_valid=valid;
+    if(p.count>index){
+        p.samples[index].current_valid=valid;
+        tsp_record_novus(&p.samples[index],now);
+    }
 }
 
 static void tsp_real_step(uint32_t now)
@@ -464,13 +492,14 @@ static void tsp_real_step(uint32_t now)
     const uint32_t age=now-p.since;
     const unsigned source=p.active[HMI_REG_SOURCE-HMI_REG_COMMAND];
     const uint16_t milliamps=p.active[HMI_REG_CURRENT_MA-HMI_REG_COMMAND];
-    const uint16_t fault=procedure_oven_interlock(p.active_limit,now);
-    int32_t oven_pv;
-    if(fault || !read_novus_celsius(MVP_OVEN_RS485_ADDRESS,now,&oven_pv)){
+    const uint16_t fault=procedure_case_interlock(p.active_limit,now);
+    int32_t case_pv;
+    if(fault || !read_novus_celsius(MVP_CASE_NOVUS_ADDRESS,now,&case_pv)){
         tsp_fail(fault?fault:19U,now);
         return;
     }
-    const int16_t temperature=(int16_t)oven_pv;
+    const int16_t temperature=(int16_t)(case_pv+
+        procedure_temperature_offset(247U-MVP_CASE_NOVUS_ADDRESS));
 
     if(source==2U && p.state!=PREPARE && !source2_session_ready()){
         tsp_fail(22,now);
@@ -536,6 +565,8 @@ static void tsp_real_step(uint32_t now)
             const uint32_t delay_us=BENCH_TSP_FIRST_VF_DELAY_US+i*MVP_TSP_PERIOD_US;
             const uint16_t mv=(uint16_t)(((uint32_t)raw*BENCH_ADC_REFERENCE_MV+2047U)/4095U);
             sample(p.switched+delay_us/1000U,mv,temperature,0,1);
+            /* Use the latest RS485 readings, not the microsecond Vf timestamp. */
+            tsp_record_novus(&p.samples[p.count-1U],now);
         }
         finish(COMPLETE,now);
         break;

@@ -10,16 +10,19 @@ primeiro. Temperatura e K são assinados.
 | W40107–W40114 | R | ID da sessão, lote, fonte, corrente ajustada em mA, duração solicitada em s, K em °C/V, teto em décimos de °C, quantidade de amostras |
 | W40115 | RW | Índice da amostra, de zero até quantidade menos um |
 | W40116–W40117 | R | Tempo relativo em ms |
-| W40118–W40119 | R | Tensão no DUT em mV e temperatura da estufa em décimos de °C |
+| W40118–W40119 | R | Tensão no DUT em mV e temperatura da case em décimos de °C |
 | W40120–W40121 | R | Corrente medida em µA |
 | W40122 | R | Fase, 1 medição ou 2 aquecimento |
 | W40123 | R | Bits 0 amostra válida, 1 corrente disponível, 2 ponto HOT |
 | W40124 | RW | Confirmação do ID gravado |
 | W40125–W40126 | R | Atraso nominal da primeira captura e intervalo entre conversões em µs |
+| W40169–W40171 | R | Temperaturas dos NOVUS 247, 246 e 245 em décimos de °C |
+| W40172 | R | Bits 0, 1 e 2 validam as três temperaturas na mesma ordem |
 
 1. Quando W40106 indicar 1, leia os metadados e a quantidade.
 2. Para cada índice, escreva W40115 e aguarde a confirmação Modbus.
-   Leia W40115 a W40123 juntos e verifique o índice e o bit 0.
+   Leia W40115 a W40123 juntos e verifique o índice e o bit 0. Leia
+   W40169 a W40172 para guardar os três canais adicionais.
    Quando o bit 1 estiver zerado, armazene corrente como ausente.
 3. Grave o registro completo na memória persistente da Delta e confirme
    que a gravação terminou. Em caso de falha ou perda de comunicação,
@@ -68,8 +71,11 @@ com o mesmo ID, campos de catálogo, `mode: 1`, `k_c_per_v`,
 Cada amostra tem `elapsed_ms`, `phase`, `vf_mv`, `temp_tenths` e
 `current_ua`. Valores indisponíveis usam JSON `null`. Use
 `point: "HOT"` na primeira leitura após o corte. Identifique a
-temperatura da estufa com `conditions.temperature_role: "oven"`.
-Ela não é temperatura da case para o cálculo de Rθj-c.
+temperatura da case com `conditions.temperature_role: "case"`.
+O campo opcional `novus_tenths` contém os três canais na ordem
+247, 246 e 245. Use `null` por canal se a leitura estiver indisponível.
+Registre ambiente em `conditions.ambient_c` somente quando o canal
+ambiental estiver identificado.
 
 O ID persistente é atribuído pela Delta na gravação. O identificador
 local do F767 se repete entre reinicializações. A parte da Delta,
