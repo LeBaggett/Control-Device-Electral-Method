@@ -45,6 +45,60 @@ static struct {
     sample_t samples[BENCH_SESSION_SAMPLES];
 } p;
 
+#ifdef THERMA_PRODUCTION
+/* Immutable handoff, separate from the live session and its sample selector. */
+static struct {
+    bool pending;
+    uint16_t session, last_ack, lot, source, heat_ma, heat_s, count, selected;
+    int16_t k, limit;
+    sample_t samples[BENCH_SESSION_SAMPLES];
+} archive;
+
+static void archive_complete(void)
+{
+    archive.session=p.session;
+    archive.lot=p.active[HMI_REG_LOT-HMI_REG_COMMAND];
+    archive.source=p.active[HMI_REG_SOURCE-HMI_REG_COMMAND];
+    archive.heat_ma=p.active[HMI_REG_CURRENT_MA-HMI_REG_COMMAND];
+    archive.heat_s=p.active[HMI_REG_HEAT_S-HMI_REG_COMMAND];
+    archive.k=(int16_t)p.active[HMI_REG_K-HMI_REG_COMMAND];
+    archive.limit=p.active_limit;
+    archive.count=p.count;
+    archive.selected=0;
+    memcpy(archive.samples,p.samples,p.count*sizeof(p.samples[0]));
+    archive.pending=true;
+}
+
+static void archive_snapshot(uint16_t *r)
+{
+    r[HMI_REG_ARCHIVE_ACK]=archive.last_ack;
+    if(!archive.pending)return;
+    r[HMI_REG_ARCHIVE_PENDING]=1;
+    r[HMI_REG_ARCHIVE_SESSION]=archive.session;
+    r[HMI_REG_ARCHIVE_LOT]=archive.lot;
+    r[HMI_REG_ARCHIVE_SOURCE]=archive.source;
+    r[HMI_REG_ARCHIVE_HEAT_MA]=archive.heat_ma;
+    r[HMI_REG_ARCHIVE_HEAT_S]=archive.heat_s;
+    r[HMI_REG_ARCHIVE_K]=(uint16_t)archive.k;
+    r[HMI_REG_ARCHIVE_LIMIT]=(uint16_t)archive.limit;
+    r[HMI_REG_ARCHIVE_COUNT]=archive.count;
+    r[HMI_REG_ARCHIVE_INDEX]=archive.selected;
+    r[HMI_REG_ARCHIVE_DELAY_US]=BENCH_TSP_FIRST_VF_DELAY_US;
+    r[HMI_REG_ARCHIVE_PERIOD_US]=MVP_TSP_PERIOD_US;
+    const sample_t *sample=&archive.samples[archive.selected];
+    r[HMI_REG_ARCHIVE_TIME_LO]=(uint16_t)sample->time_ms;
+    r[HMI_REG_ARCHIVE_TIME_HI]=(uint16_t)(sample->time_ms>>16);
+    r[HMI_REG_ARCHIVE_VF]=sample->vf_mv;
+    r[HMI_REG_ARCHIVE_OVEN_TEMP]=(uint16_t)sample->temp_tenths;
+    r[HMI_REG_ARCHIVE_CURRENT_LO]=(uint16_t)sample->current_ua;
+    r[HMI_REG_ARCHIVE_CURRENT_HI]=(uint16_t)(sample->current_ua>>16);
+    r[HMI_REG_ARCHIVE_PHASE]=sample->phase;
+    /* Bit 0: sample available. Bit 1: current available. Bit 2: first hot Vf. */
+    r[HMI_REG_ARCHIVE_FLAGS]=(uint16_t)(1U | (sample->current_valid?2U:0U) |
+                                      (archive.selected==2U?4U:0U));
+}
+#endif
+
 static void enter(uint16_t state,uint32_t now)
 {
     p.state=state;
@@ -54,6 +108,9 @@ static void enter(uint16_t state,uint32_t now)
 void procedure_init(void)
 {
     memset(&p,0,sizeof(p));
+#ifdef THERMA_PRODUCTION
+    memset(&archive,0,sizeof(archive));
+#endif
 }
 
 static void finish(uint16_t outcome,uint32_t now)
@@ -70,6 +127,9 @@ static void finish(uint16_t outcome,uint32_t now)
 #endif
     p.mosfet_heat=0;
     p.relay_on=0;
+#ifdef THERMA_PRODUCTION
+    if(outcome==COMPLETE && p.operation==TSP)archive_complete();
+#endif
     p.outcome=outcome;
     enter(outcome==FAILED?FAULT:IDLE,now);
 }
@@ -131,6 +191,10 @@ static uint16_t start(uint16_t operation,uint32_t now)
     if(p.state!=IDLE)return BAD_STATE;
     if(p.simulated_fault)return BAD_STATE;
 #ifdef THERMA_PRODUCTION
+    if(operation==TSP && archive.pending){
+        p.fault=24;
+        return BAD_STATE;
+    }
     if(operation==K_CAL){
         /* Oven PV register, format and scaling have not been configured. */
         p.fault=23;
@@ -196,7 +260,7 @@ static uint16_t start(uint16_t operation,uint32_t now)
     p.active_limit=operation==SENSOR?0:p.configured_limit;
 #endif
     p.outcome=RUNNING;
-    ++p.session;
+    if(++p.session==0U)++p.session;
     p.count=p.point=p.fault=p.selected=0;
     p.fit_r2=p.fit_residual_uv=0;
     p.candidate=0;
@@ -256,6 +320,21 @@ uint8_t procedure_write(uint16_t address,uint16_t value,uint32_t now)
         p.reply=command(p.form[HMI_REG_COMMAND-HMI_REG_COMMAND],now);
         return 0;
     }
+#ifdef THERMA_PRODUCTION
+    if(address==HMI_REG_ARCHIVE_INDEX){
+        if(!archive.pending || value>=archive.count)return 3;
+        archive.selected=value;
+        return 0;
+    }
+    if(address==HMI_REG_ARCHIVE_ACK){
+        if(!value)return 3;
+        if(!archive.pending)return value==archive.last_ack?0:3;
+        if(value!=archive.session)return 3;
+        archive.last_ack=value;
+        archive.pending=false;
+        return 0;
+    }
+#endif
     if(address==HMI_REG_SELECT_SAMPLE){p.selected=value;return 0;}
     if(address==HMI_REG_DUT_LIMIT){
         if((int16_t)value<=0 || (int16_t)value>BENCH_DUT_MAX_LIMIT_TENTHS)return 3;
@@ -503,6 +582,9 @@ void procedure_step(uint32_t now)
 
 void procedure_snapshot(uint16_t *r)
 {
+#ifdef THERMA_PRODUCTION
+    archive_snapshot(r);
+#endif
     memcpy(&r[HMI_REG_COMMAND],p.form,sizeof(p.form));
     r[HMI_REG_SEQUENCE]=p.seq;
     r[HMI_REG_REPLY]=p.reply;r[HMI_REG_STATE]=p.state;r[HMI_REG_OPERATION]=p.operation;r[HMI_REG_OUTCOME]=p.outcome;

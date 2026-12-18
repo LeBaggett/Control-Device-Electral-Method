@@ -92,12 +92,11 @@ O STM32 continua escravo Modbus no enlace com a Delta. A IHM precisa
 ler a sessao concluida e confirmar a gravacao por meio de sua aplicacao.
 O MPU nao acessa o armazenamento interno da Delta por um offset Modbus.
 
-Para o primeiro prototipo de exportacao, a aplicacao da Delta pode ler
-estado, ID e contagem nos offsets 77 a 83, escrever cada indice no
-offset 96 e ler os dados nos offsets 88 a 95. Compare o ID e o resultado
-antes e depois da leitura para detectar a substituicao da sessao. O mapa
-atual mantem apenas a sessao mais recente em RAM. Arquivar de forma
-confiavel apos reconectar exige uma fila ou um protocolo de confirmacao.
+O firmware disponibiliza uma cópia imutável do TSP concluído até receber
+confirmação da Delta. O fluxo e os endereços adicionais estão no
+[contrato de arquivamento](ARQUIVAMENTO_DELTA.md). Até confirmar a
+gravação, o F767 bloqueia um novo TSP com falha 24. A cópia pendente
+fica em RAM e se perde caso o F767 reinicie antes da confirmação.
 
 O Analyzer precisa de uma interface adicional para listar e recuperar
 os arquivos persistentes. Com a Delta como unico armazenamento, os
