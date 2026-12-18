@@ -3,6 +3,9 @@
 #include "bench_config.h"
 #ifdef THERMA_PRODUCTION
 #include "n1040.h"
+#include "adc_service.h"
+#include "mvp_sources.h"
+#include "mvp_tsp_switch.h"
 #endif
 #include <stdbool.h>
 #include <math.h>
@@ -32,6 +35,9 @@ static struct {
     uint16_t selected_source,relay_on,mosfet_heat;
     int16_t candidate, saved_k, sensor_offsets[3];
     uint32_t since, started, switched;
+#ifdef THERMA_PRODUCTION
+    uint32_t baseline_block;
+#endif
     sample_t samples[BENCH_SESSION_SAMPLES];
 } p;
 
@@ -48,6 +54,12 @@ void procedure_init(void)
 
 static void finish(uint16_t outcome,uint32_t now)
 {
+#ifdef THERMA_PRODUCTION
+    if(p.operation==TSP && !mvp_tsp_switch_stop()){
+        p.fault=20;
+        outcome=FAILED;
+    }
+#endif
     p.mosfet_heat=0;
     p.relay_on=0;
     p.outcome=outcome;
@@ -112,20 +124,43 @@ static uint16_t start(uint16_t operation,uint32_t now)
     if(p.state!=IDLE)return BAD_STATE;
     if(p.simulated_fault)return BAD_STATE;
 #ifdef THERMA_PRODUCTION
-    /* Thermal commands require a real, qualified power and acquisition backend. */
-    if(operation!=SENSOR)return BAD_STATE;
+    if(operation==K_CAL)return BAD_STATE;
+    if(operation==TSP && (!MVP_SOURCES_GPIO_ENABLED || !MVP_TSP_SWITCH_GPIO_ENABLED)){
+        p.fault=21;
+        return BAD_STATE;
+    }
 #endif
     const uint16_t *f=p.form;
+#ifdef THERMA_PRODUCTION
+    if(operation!=SENSOR && p.configured_limit<=0)return BAD_PARAMETERS;
+#else
     if(operation!=SENSOR && (p.configured_limit<=BENCH_SIM_AMBIENT_TENTHS ||
                             p.configured_limit>BENCH_DUT_MAX_LIMIT_TENTHS))
         return BAD_PARAMETERS;
+#endif
     if(operation==TSP){
         int16_t k=(int16_t)f[HMI_REG_K-HMI_REG_COMMAND];
         if(!k && p.saved_lot==f[HMI_REG_LOT-HMI_REG_COMMAND])k=p.saved_k;
         if(!f[HMI_REG_LOT-HMI_REG_COMMAND] || (f[HMI_REG_SOURCE-HMI_REG_COMMAND]!=1 && f[HMI_REG_SOURCE-HMI_REG_COMMAND]!=2) || !f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND] || !f[HMI_REG_HEAT_S-HMI_REG_COMMAND] ||
            f[HMI_REG_HEAT_S-HMI_REG_COMMAND]>BENCH_SIM_MAX_HEAT_S || k>=0 ||
+#ifndef THERMA_PRODUCTION
            (f[HMI_REG_SOURCE-HMI_REG_COMMAND]==1 && (f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND]>BENCH_SIM_SOURCE1_MAX_MA || f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND]%BENCH_SIM_SOURCE1_STEP_MA)) ||
+#endif
            (f[HMI_REG_SOURCE-HMI_REG_COMMAND]==2 && f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND]>BENCH_SOURCE2_MAX_MA))return BAD_PARAMETERS;
+#ifdef THERMA_PRODUCTION
+        /* Source 2 needs a session-owned DAC command before it can be armed. */
+        if(f[HMI_REG_SOURCE-HMI_REG_COMMAND]!=1U){
+            p.fault=21;
+            return BAD_STATE;
+        }
+        uint8_t mask;
+        if(!mvp_source1_mask(f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND],&mask))return BAD_PARAMETERS;
+        const uint16_t fault=procedure_case_interlock(p.configured_limit,now);
+        if(fault){
+            p.fault=fault;
+            return BAD_STATE;
+        }
+#endif
         memcpy(p.active,f,sizeof(p.active));
         p.active[HMI_REG_K-HMI_REG_COMMAND]=(uint16_t)k;
     }else if(operation==K_CAL){
@@ -181,6 +216,10 @@ static uint16_t command(uint16_t cmd,uint32_t now)
         return ACCEPTED;
     case ACK_FAULT:
         if(p.state!=FAULT || p.simulated_fault)return BAD_STATE;
+#ifdef THERMA_PRODUCTION
+        if(p.operation==TSP && (procedure_case_interlock(p.active_limit,now) ||
+           (p.fault==20U && !g_adc_debug.valid)))return BAD_STATE;
+#endif
         enter(IDLE,now);
         return ACCEPTED;
     default: return BAD_PARAMETERS;
@@ -250,10 +289,101 @@ static void fit_calibration(uint32_t now)
     enter(REVIEW,now);
 }
 
+#ifdef THERMA_PRODUCTION
+static void tsp_fail(uint16_t fault,uint32_t now)
+{
+    p.fault=fault;
+    finish(FAILED,now);
+}
+
+static void tsp_real_step(uint32_t now)
+{
+    const uint32_t age=now-p.since;
+    const uint16_t fault=procedure_case_interlock(p.active_limit,now);
+    int32_t case_pv;
+    if(fault || !read_novus_celsius(MVP_CASE_NOVUS_ADDRESS,now,&case_pv)){
+        tsp_fail(fault?fault:19U,now);
+        return;
+    }
+    const int16_t temperature=(int16_t)(case_pv+
+        procedure_temperature_offset(247U-MVP_CASE_NOVUS_ADDRESS));
+
+    switch(p.state){
+    case PREPARE:
+        if(!mvp_sources_begin(1U,p.active[HMI_REG_CURRENT_MA-HMI_REG_COMMAND],now)){
+            tsp_fail(21,now);
+            return;
+        }
+        enter(SELECT_SOURCE,now);
+        break;
+    case SELECT_SOURCE:
+        if(age>1000U){tsp_fail(21,now);return;}
+        if(mvp_sources_step(now,false)){
+            p.selected_source=1;
+            p.relay_on=1;
+            p.baseline_block=g_adc_debug.blocks;
+            enter(BASELINE,now);
+        }
+        break;
+    case BASELINE:
+        if(age>500U){tsp_fail(20,now);return;}
+        if(!g_adc_debug.valid || g_adc_debug.blocks-p.baseline_block<2U)return;
+        if(!g_adc_debug.millivolts || g_adc_debug.max_raw>=4095U){
+            tsp_fail(20,now);
+            return;
+        }
+        sample(now,(uint16_t)g_adc_debug.millivolts,temperature,0,1);
+        if(p.state==FAULT)return;
+        if(!mvp_tsp_switch_heat()){tsp_fail(21,now);return;}
+        p.mosfet_heat=1;
+        enter(HEAT,now);
+        break;
+    case HEAT:
+        if(!g_adc_debug.valid){tsp_fail(20,now);return;}
+        if(age<(uint32_t)p.active[HMI_REG_HEAT_S-HMI_REG_COMMAND]*1000U)return;
+        if(!g_adc_debug.millivolts || g_adc_debug.max_raw>=4095U){
+            tsp_fail(20,now);
+            return;
+        }
+        sample(now,(uint16_t)g_adc_debug.millivolts,temperature,0,2);
+        if(p.state==FAULT)return;
+        if(!mvp_tsp_switch_capture()){tsp_fail(20,now);return;}
+        p.switched=now;
+        p.mosfet_heat=0;
+        enter(CAPTURE,now);
+        break;
+    case CAPTURE:
+        if(adc_tsp_status()==ADC_TSP_FAILED){tsp_fail(20,now);return;}
+        if(adc_tsp_status()!=ADC_TSP_READY)return;
+        for(unsigned i=0;i<MVP_TSP_SCAN_COUNT && p.count<BENCH_SESSION_SAMPLES;i++){
+            uint16_t raw;
+            if(!adc_tsp_raw(i,&raw,NULL) || raw==0U || raw>=4095U){
+                tsp_fail(20,now);
+                return;
+            }
+            const uint32_t delay_us=BENCH_TSP_FIRST_VF_DELAY_US+i*MVP_TSP_PERIOD_US;
+            const uint16_t mv=(uint16_t)(((uint32_t)raw*BENCH_ADC_REFERENCE_MV+2047U)/4095U);
+            sample(p.switched+delay_us/1000U,mv,temperature,0,1);
+        }
+        finish(COMPLETE,now);
+        break;
+    default:
+        tsp_fail(21,now);
+        break;
+    }
+}
+#endif
+
 void procedure_step(uint32_t now)
 {
     /* Bench plant model. Session progression never depends on a link or UI poll. */
     if(p.state==IDLE || p.state==FAULT)return;
+#ifdef THERMA_PRODUCTION
+    if(p.operation==TSP){
+        tsp_real_step(now);
+        return;
+    }
+#endif
     if(p.state!=REVIEW && p.simulated_fault){
         p.fault=p.simulated_fault;
         finish(FAILED,now);

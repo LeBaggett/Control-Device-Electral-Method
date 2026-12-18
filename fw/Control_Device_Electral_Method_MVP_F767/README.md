@@ -10,9 +10,10 @@ enviadas à IHM. A falha 19 indica que a leitura necessária está indisponível
 A tela do Analyzer fica na raiz e o catálogo permanece vazio até existir um
 histórico de sessões reais.
 
-O alvo mantém a potência bloqueada. TSP e calibração de K exigem a integração
-dos atuadores, da captura sincronizada e das proteções. As rotinas da bancada
-continuam disponíveis no build padrão.
+O alvo mantém a potência bloqueada. A rotina TSP da fonte 1 está ligada
+aos drivers e rejeita partida enquanto as saídas estiverem bloqueadas.
+A fonte 2 e a calibração de K continuam indisponíveis. As rotinas da
+bancada continuam disponíveis no build padrão.
 
 ## Selecao das fontes
 
@@ -31,8 +32,7 @@ seletores ativos em LOW, o rele de alimentacao ativo em HIGH e os tempos.
 O driver abre a alimentacao e corta os seletores antes de programar o
 banco, selecionar uma fonte e fechar o rele. O seletor da fonte 2 exige
 confirmacao do comando do DAC. Os GPIOs de potencia ficam desabilitados
-no build padrao. A rotina de ensaio ainda precisa comandar o driver,
-validar o DAC e desligar as fontes em caso de falha.
+no build padrao. A fonte 2 ainda precisa de um comando DAC sob controle da sessao.
 
 ## Captura TSP no ADC1
 
@@ -46,9 +46,7 @@ Apos `ADC_TSP_READY`, leia a janela com `adc_tsp_raw` e chame
 `adc_tsp_resume` para voltar ao monitoramento. A mesma recuperacao e
 necessaria apos `ADC_TSP_FAILED`. O atraso configurado referencia o
 disparo, incluindo a pequena latencia da escrita de GPIO ate o inicio
-do timer. Ele deve ser conferido no osciloscopio. O firmware ainda
-precisa ligar esse fluxo ao corte comandado pelo FSM e ao registro
-da sessao.
+do timer. Ele deve ser conferido no osciloscopio. O FSM da fonte 1 registra a janela em RAM.
 
 A interface `mvp_tsp_switch` liga a comutacao ao ADC. Ela exige a fonte
 pronta antes de selecionar aquecimento e corta as fontes se falhar ao
@@ -60,5 +58,10 @@ O NOVUS 247 mede a case do DUT. O intertravamento usa o teto em decimos
 de grau Celsius, rejeita leitura vencida ou invalida (falha 19) e sinaliza
 teto atingido (falha 18). A tolerancia inicial e +1,0 °C sobre o valor da
 IHM, sem ultrapassar o limite absoluto do firmware. Tanto a leitura bruta quanto a corrigida pelo
-offset podem disparar a protecao. O FSM de aquecimento deve chamar a
-checagem antes de habilitar a fonte e durante o aquecimento.
+offset podem disparar a protecao. O FSM da fonte 1 chama a checagem antes de habilitar a fonte e durante
+o ensaio.
+
+O mapa 4 publica os dados da sessao em RAM. Falha 20 corresponde a ADC
+ou captura e falha 21 a acionamento bloqueado ou indisponivel. O campo
+de corrente medida fica em zero enquanto a telemetria da sessao nao
+estiver integrada. O catalogo web ainda depende do historico persistente.
