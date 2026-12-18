@@ -12,7 +12,7 @@ histórico de sessões reais.
 
 O alvo mantém a potência bloqueada. A rotina TSP das duas fontes está ligada
 aos drivers e rejeita partida enquanto as saídas estiverem bloqueadas.
-A calibração de K coleta Vf e temperatura reais em patamares manuais. As rotinas da
+A calibração de K aguarda a leitura da temperatura da estufa via RS485. As rotinas da
 bancada continuam disponíveis no build padrão.
 
 ## Selecao das fontes
@@ -73,19 +73,16 @@ precisa ser caracterizada. Configure a sensibilidade em
 sensibilidade zero, a corrente fica indisponivel e o mapa legado
 exibe zero. A sessao preserva internamente a validade de cada amostra. O catalogo web ainda depende do historico persistente.
 
-## Calibracao K com estufa em modo manual
+## Calibração K com temperatura da estufa
 
-O firmware reserva o endereco Modbus 244 para a estufa no barramento
-dos NOVUS. A reserva nao adiciona consultas e o DAC da estufa fica
-desligado. No modo atual, o operador regula a estufa externamente.
+O endereço 244 fica reservado para a estufa no barramento RS485 dos
+NOVUS. O firmware não comanda a estufa. O valor de processo (PV)
+lido da estufa será a referência dos pontos de calibração. O NOVUS 247
+continua dedicado à case e ao intertravamento térmico do DUT.
 
-A Delta usa o comando de iniciar K e a faixa/intervalo ja previstos no
-mapa 4. A case no NOVUS 247 deve permanecer por 10 s dentro de ±0,5 °C
-do patamar. O passo precisa ser maior que 1,0 °C para evitar faixas
-sobrepostas. O firmware coleta Vf em modo medicao, com a fonte 1
-selecionada. Apos o ultimo ponto, corta as fontes e publica o K para
-revisao. Falha 23 significa que um patamar excedeu o prazo de 10 min.
-Os parametros ficam no header unificado.
+Enquanto o registrador, formato e escala do PV da estufa não estiverem
+configurados, o firmware rejeita o comando de calibração K e publica a
+falha 23. O mapa da Delta permanece o mesmo.
 
 ## Historico na Delta
 

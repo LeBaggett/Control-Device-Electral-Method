@@ -232,10 +232,6 @@
 #ifdef THERMA_PRODUCTION
 /* NOVUS assigned to the DUT case in the production wiring. */
 #define MVP_CASE_NOVUS_ADDRESS 247U
-#define MVP_K_TARGET_BAND_TENTHS 5
-#define MVP_K_DWELL_MS 10000U
-#define MVP_K_POINT_TIMEOUT_MS 600000U
-#define MVP_K_MEASUREMENT_SOURCE_MA 250U /* Source 1 preset; PD14 stays in measurement. */
 #define MVP_CASE_LIMIT_TOLERANCE_TENTHS 10  /* +1.0 C, clamped to the hard maximum. */
 #if MVP_CASE_LIMIT_TOLERANCE_TENTHS < 0 || MVP_CASE_LIMIT_TOLERANCE_TENTHS > 20
 #error "Case limit tolerance must be between 0 and 2.0 C"
