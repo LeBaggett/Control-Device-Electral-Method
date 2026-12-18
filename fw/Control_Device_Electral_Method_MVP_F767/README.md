@@ -58,6 +58,7 @@ O GPIO permanece desabilitado no build padrao.
 
 O NOVUS 247 mede a case do DUT. O intertravamento usa o teto em decimos
 de grau Celsius, rejeita leitura vencida ou invalida (falha 19) e sinaliza
-teto atingido (falha 18). Tanto a leitura bruta quanto a corrigida pelo
+teto atingido (falha 18). A tolerancia inicial e +1,0 °C sobre o valor da
+IHM, sem ultrapassar o limite absoluto do firmware. Tanto a leitura bruta quanto a corrigida pelo
 offset podem disparar a protecao. O FSM de aquecimento deve chamar a
 checagem antes de habilitar a fonte e durante o aquecimento.

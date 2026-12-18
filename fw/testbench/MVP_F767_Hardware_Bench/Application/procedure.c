@@ -96,7 +96,9 @@ uint16_t procedure_case_interlock(int16_t limit_tenths,uint32_t now)
        !read_novus_celsius(MVP_CASE_NOVUS_ADDRESS,now,&pv))return 19;
     /* An offset must never hide an uncorrected reading at the ceiling. */
     const int32_t adjusted=pv+procedure_temperature_offset(247U-MVP_CASE_NOVUS_ADDRESS);
-    return pv>=limit_tenths || adjusted>=limit_tenths ? 18 : 0;
+    int32_t cutoff=limit_tenths+MVP_CASE_LIMIT_TOLERANCE_TENTHS;
+    if(cutoff>BENCH_DUT_MAX_LIMIT_TENTHS)cutoff=BENCH_DUT_MAX_LIMIT_TENTHS;
+    return pv>=cutoff || adjusted>=cutoff ? 18 : 0;
 }
 
 int16_t procedure_temperature_offset(unsigned channel)
