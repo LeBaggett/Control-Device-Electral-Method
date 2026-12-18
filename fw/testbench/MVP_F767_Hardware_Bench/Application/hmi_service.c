@@ -21,7 +21,13 @@ void hmi_register_snapshot(uint16_t r[HMI_REGISTER_COUNT],uint32_t now){
  r[8]=(uint16_t)g_hmi_debug.requests;r[9]=(uint16_t)g_bench_debug.boot_stage;
  for(unsigned i=0;i<g_n1040_debug.count && i<N1040_MAX_NODES;i++){
   n1040_node_t n=g_n1040_debug.node[i];unsigned b=10+10*i;
-  r[b]=(uint16_t)n.address;r[b+1]=(uint16_t)n.pv_tenths;r[b+2]=(uint16_t)n.valid;
+  r[b]=(uint16_t)n.address;
+  int32_t temperature=n.pv_tenths;
+#ifdef THERMA_PRODUCTION
+  if(n.valid && !n.unit_fahrenheit && n.address>=245U && n.address<=247U)
+   temperature+=procedure_temperature_offset(247U-n.address);
+#endif
+  r[b+1]=(uint16_t)temperature;r[b+2]=(uint16_t)n.valid;
   r[b+3]=(uint16_t)n.online;r[b+4]=(uint16_t)n.status3;r[b+5]=(uint16_t)n.last_error;
   r[b+6]=saturated_age(n.pv_seen,now-n.last_pv_ms);r[b+7]=(uint16_t)n.timeouts;
   r[b+8]=(uint16_t)n.responses;r[b+9]=(uint16_t)n.unit_fahrenheit;
@@ -43,7 +49,13 @@ void hmi_register_snapshot(uint16_t r[HMI_REGISTER_COUNT],uint32_t now){
  procedure_snapshot(r);
 }
 static uint8_t hmi_write(uint16_t offset,uint16_t value,uint32_t now){
- if(offset==58U || offset==59U)return source2_write(offset,value,now);
+ if(offset==58U || offset==59U){
+#ifdef THERMA_PRODUCTION
+  return 4;
+#else
+  return source2_write(offset,value,now);
+#endif
+ }
  return procedure_write(offset,value,now);
 }
 void hmi_init(uint32_t now){

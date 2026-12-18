@@ -179,3 +179,9 @@
 #define BENCH_OVEN_DAC_PIN GPIO_PIN_5
 #define BENCH_OVEN_DAC_CHANNEL DAC_CHANNEL_2
 #endif
+
+#ifdef THERMA_PRODUCTION
+/* Allow for the round-robin period with three instruments. */
+#define MVP_SENSOR_PV_MAX_AGE_MS 1500U
+#define MVP_SENSOR_STATUS_MAX_AGE_MS 5000U
+#endif

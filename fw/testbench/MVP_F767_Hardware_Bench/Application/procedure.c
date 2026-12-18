@@ -1,5 +1,8 @@
 #include "procedure.h"
 #include "bench_config.h"
+#ifdef THERMA_PRODUCTION
+#include "n1040.h"
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -60,10 +63,38 @@ static void sample(uint32_t now,uint16_t mv,int16_t temp,uint32_t ua,uint16_t ph
     p.samples[p.count++]=(sample_t){now-p.started,mv,temp,ua,phase};
 }
 
+#ifdef THERMA_PRODUCTION
+static int sensor_offset(unsigned channel, int16_t reference, uint32_t now, int16_t *offset)
+{
+    const unsigned address=247U-channel;
+    for(unsigned i=0;i<g_n1040_debug.count && i<N1040_MAX_NODES;i++){
+        const n1040_node_t node=g_n1040_debug.node[i];
+        if(node.address!=address)continue;
+        if(!node.valid || !node.online || !node.pv_seen || !node.status_seen ||
+           node.unit_fahrenheit || now-node.last_pv_ms>MVP_SENSOR_PV_MAX_AGE_MS ||
+           now-node.last_status_ms>MVP_SENSOR_STATUS_MAX_AGE_MS)return 0;
+        const int32_t correction=reference-node.pv_tenths;
+        if(correction<INT16_MIN || correction>INT16_MAX)return 0;
+        *offset=(int16_t)correction;
+        return 1;
+    }
+    return 0;
+}
+
+int16_t procedure_temperature_offset(unsigned channel)
+{
+    return channel<3U?p.sensor_offsets[channel]:0;
+}
+#endif
+
 static uint16_t start(uint16_t operation,uint32_t now)
 {
     if(p.state!=IDLE)return BAD_STATE;
     if(p.simulated_fault)return BAD_STATE;
+#ifdef THERMA_PRODUCTION
+    /* Thermal commands require a real, qualified power and acquisition backend. */
+    if(operation!=SENSOR)return BAD_STATE;
+#endif
     const uint16_t *f=p.form;
     if(operation!=SENSOR && (p.configured_limit<=BENCH_SIM_AMBIENT_TENTHS ||
                             p.configured_limit>BENCH_DUT_MAX_LIMIT_TENTHS))
@@ -156,9 +187,13 @@ uint8_t procedure_write(uint16_t address,uint16_t value,uint32_t now)
         return 0;
     }
     if(address==FAULT_INPUT){
+#ifdef THERMA_PRODUCTION
+        return 2;
+#else
         if(value>4)return 3;
         p.simulated_fault=value;
         return 0;
+#endif
     }
     return 2;
 }
@@ -209,7 +244,15 @@ void procedure_step(uint32_t now)
     case PREPARE:
         if(age<(p.operation==TSP?BENCH_RELAY_OFF_SETTLE_MS:BENCH_SIM_SETTLE_MS))return;
         if(p.operation==SENSOR){
+#ifdef THERMA_PRODUCTION
+            if(!sensor_offset(p.active[9]-1U,(int16_t)p.active[10],now,&p.candidate)){
+                p.fault=19;
+                finish(FAILED,now);
+                break;
+            }
+#else
             p.candidate=(int16_t)p.active[10]-BENCH_SIM_AMBIENT_TENTHS;
+#endif
             enter(REVIEW,now);
         }else if(p.operation==TSP){
             p.selected_source=p.active[2];
@@ -279,7 +322,13 @@ void procedure_snapshot(uint16_t *r)
     r[SEQUENCE]=p.seq;
     r[STATUS]=p.reply;r[77]=p.state;r[78]=p.operation;r[79]=p.outcome;
     r[80]=p.fault;r[81]=p.session;r[82]=p.count;r[83]=p.point;
-    r[84]=(uint16_t)p.candidate;r[85]=1;r[86]=p.saved_lot;r[87]=(uint16_t)p.saved_k;
+    r[84]=(uint16_t)p.candidate;
+#ifndef THERMA_PRODUCTION
+    r[85]=1;
+#else
+    r[85]=0;
+#endif
+    r[86]=p.saved_lot;r[87]=(uint16_t)p.saved_k;
     if(p.selected<p.count){
         const sample_t *s=&p.samples[p.selected];
         r[88]=(uint16_t)s->time_ms;r[89]=(uint16_t)(s->time_ms>>16);

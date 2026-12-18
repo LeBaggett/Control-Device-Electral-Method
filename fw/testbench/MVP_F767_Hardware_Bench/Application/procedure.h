@@ -3,6 +3,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef THERMA_PRODUCTION
+int16_t procedure_temperature_offset(unsigned channel);
+#endif
 void procedure_init(void);
 void procedure_step(uint32_t now);
 uint8_t procedure_write(uint16_t address,uint16_t value,uint32_t now);

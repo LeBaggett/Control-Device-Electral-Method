@@ -6,12 +6,27 @@
 #include "adc_service.h"
 #include "source2.h"
 #include "procedure.h"
+#ifdef THERMA_PRODUCTION
+#include "mvp_analyzer_http.h"
+#else
 #include "index_html.h"
 #include "analyzer_http.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 int fs_open_custom(struct fs_file *file,const char *name) {
  memset(file,0,sizeof(*file));
+#ifdef THERMA_PRODUCTION
+ static const char catalog[] =
+     "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n"
+     "Cache-Control: no-store\r\nConnection: close\r\nContent-Length: 14\r\n\r\n"
+     "{\"reports\":[]}";
+ if(strcmp(name,"/")==0 || strcmp(name,"/index.html")==0 || strcmp(name,"/analyzer")==0){
+  file->data=(const char *)mvp_analyzer_http;file->len=sizeof(mvp_analyzer_http);
+ }else if(strcmp(name,"/api/reports")==0){
+  file->data=catalog;file->len=sizeof(catalog)-1;
+ }else return 0;
+#else
  if(strcmp(name,"/index.html")==0 || strcmp(name,"/")==0) {
   g_bench_debug.http_requests++;
   file->data=(const char *)bench_index_http;file->len=sizeof(bench_index_http);
@@ -35,6 +50,7 @@ int fs_open_custom(struct fs_file *file,const char *name) {
   if(n<0 || n>=3072){mem_free(data);return 0;}
   file->data=data;file->len=n;file->pextension=data;
  } else return 0;
+#endif
  file->index=file->len;file->flags=FS_FILE_FLAGS_HEADER_INCLUDED;
  return 1;
 }
