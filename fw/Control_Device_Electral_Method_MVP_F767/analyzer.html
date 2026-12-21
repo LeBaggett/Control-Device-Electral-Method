@@ -14,7 +14,13 @@ button{cursor:pointer}button:disabled{opacity:.5;cursor:default}button.primary{b
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px}
 article{background:white;border:1px solid #cedde2;border-radius:12px;padding:14px;break-inside:avoid}
 canvas{display:block;width:100%;height:190px}
-@media print{nav{display:none}body{background:white;padding:0}}
+#report-conditions{margin:14px 0;padding:12px;border:1px solid #cedde2;border-radius:8px}
+#report-conditions label{display:inline-block;margin:6px 12px 6px 0}
+#report-conditions input[type=number]{width:84px;font:inherit}
+#values{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px 14px}
+#values dd{margin:0;font-weight:600;text-align:right}
+#metrics{margin-bottom:14px}
+@media print{nav,#report-conditions{display:none}body{background:white;padding:0}}
 </style>
 <header><small>INSTITUTO CAIS · THERMA-2</small><h1>Thermal Analyzer</h1><p class="muted">Caracterização térmica do DUT</p></header>
 <nav>
@@ -27,19 +33,25 @@ canvas{display:block;width:100%;height:190px}
 </nav>
 <p id="status" role="status">Carregando ensaios concluídos.</p>
 <p id="summary" class="muted"></p>
+<fieldset id="report-conditions" hidden>
+<legend>Condições para o cálculo</legend>
+<label>Tj inicial em equilíbrio (°C) <input id="initialTj" type="number" step="0.1"></label>
+<label>Ambiente no ponto quente (°C) <input id="ambient" type="number" step="0.1"></label>
+<label><input id="steady" type="checkbox"> Regime permanente confirmado</label>
+</fieldset>
 <article id="metrics" hidden><h2>Condições e resultados do ensaio</h2><dl id="values"></dl></article>
 <div class="grid">
 <article><h2>Tensão direta Vf</h2><canvas id="vf" aria-label="Vf em milivolts"></canvas></article>
 <article><h2>Temperatura registrada</h2><canvas id="temp" aria-label="Temperatura em graus Celsius"></canvas></article>
 <article><h2>Corrente registrada</h2><canvas id="current" aria-label="Corrente em miliamperes"></canvas></article>
-<article><h2>Temperatura de junção estimada</h2><canvas id="tj" aria-label="Temperatura de junção em graus Celsius"></canvas></article>
+<article><h2>Temperatura de junção aparente</h2><canvas id="tj" aria-label="Temperatura de junção em graus Celsius"></canvas></article>
 </div>
 <p class="muted">Tj usa a reta de calibração ou Tj inicial + K × (Vf − Vf inicial). As resistências estáticas usam o ponto quente após o corte, a potência de aquecimento e a declaração de regime permanente.</p>
 <script>
 'use strict';
 const el = key => document.getElementById(key);
 const fmt = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
-let dataset=null;
+let dataset=null, loadedReport=null;
 function parseReport(report) {
  if(!report || !Number.isInteger(report.session_id) || report.session_id<=0 ||
     report.status!=='completed' ||
@@ -164,7 +176,11 @@ function showMetrics({first,samples,conditions}){
  add('Duração observada do aquecimento',scaled(conditions.heat_actual_ms,1000),'s');
  add('Atraso da primeira leitura após o corte',scaled(conditions.delay_first_us,1),'µs');
  add('Regime permanente',steady?'Declarado':'Sem declaração');
- add('Tj quente estimada',hot?.tj,'°C');
+ add('Tj aparente inicial',samples.find(row=>row.vf!==null)?.tj,'°C');
+ add('Referência de Tj',Number.isFinite(conditions.intercept_c)?'Reta de calibração':
+  Number.isFinite(conditions.baseline_tj_c)?
+    (conditions.operator_baseline?'Tj inicial informada pelo operador':'Tj inicial do ensaio'):'Indisponível');
+ add('Tj aparente no ponto quente',hot?.tj,'°C');
  add('Elevação de Tj no ponto quente',hot?.delta,'°C');
  add(conditions.temperature_role==='oven'?'Temperatura da estufa no ponto quente':'Temperatura da caixa no ponto quente',hot?.temp,'°C');
  add('Temperatura ambiente independente',ambient,'°C');
@@ -172,8 +188,19 @@ function showMetrics({first,samples,conditions}){
  add('Rθj-a estimada',ambientResistance,'°C/W');
  el('metrics').hidden=false;
 }
-function display(report) {
- const result=parseReport(report);
+function refreshReport() {
+ if(!loadedReport)return;
+ const conditions={...loadedReport.conditions};
+ const baseline=el('initialTj').valueAsNumber;
+ const ambient=el('ambient').valueAsNumber;
+ if(Number.isFinite(baseline)){
+  conditions.baseline_tj_c=baseline;
+  conditions.operator_baseline=baseline!==loadedReport.conditions?.baseline_tj_c;
+ }else delete conditions.baseline_tj_c;
+ if(Number.isFinite(ambient))conditions.ambient_c=ambient;
+ else delete conditions.ambient_c;
+ conditions.steady_state=el('steady').checked;
+ const result=parseReport({...loadedReport,conditions});
  dataset=result;
  const first=result.first;
  el('status').textContent=first.simulated?'Relatório de ensaio simulado':
@@ -183,6 +210,19 @@ function display(report) {
  showMetrics(result);
  el('print').disabled=false;draw();
 }
+function display(report) {
+ parseReport(report);
+ loadedReport=report;
+ const conditions=report.conditions??{};
+ el('initialTj').value=conditions.baseline_tj_c??'';
+ el('initialTj').disabled=Number.isFinite(conditions.intercept_c);
+ el('ambient').value=conditions.ambient_c??'';
+ el('steady').checked=conditions.steady_state===true;
+ el('report-conditions').hidden=false;
+ refreshReport();
+}
+for(const field of ['initialTj','ambient','steady'])
+ el(field).addEventListener('change',refreshReport);
 let listBusy=false, selectionToken=0;
 async function getJson(url){
  const deadline=Date.now()+120000;
@@ -244,7 +284,8 @@ async function readReport(){
  }
 }
 function clearReport(message){
- dataset=null;
+ dataset=null;loadedReport=null;
+ el('report-conditions').hidden=true;
  el('status').textContent=message;
  el('summary').textContent='';
  el('metrics').hidden=true;
