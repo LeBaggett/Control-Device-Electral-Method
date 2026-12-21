@@ -9,7 +9,7 @@ O desenvolvimento H753 tem sua própria branch.
 | --- | --- |
 | [MVP F767](fw/Control_Device_Electral_Method_MVP_F767/README.md) | Build do firmware, TSP, dados e pendências |
 | [Pinagem da shield](fw/Control_Device_Electral_Method_MVP_F767/PINOUT_SHIELD_F767_MVP.xlsx) | Conectores ST Morpho e máscaras dos relés |
-| [Mapa DOPSoft](fw/Control_Device_Electral_Method_MVP_F767/MAPA_DOPSOFT_F767_MVP.xlsx) | Registradores do produto F767 |
+| [Mapa DOPSoft](fw/Control_Device_Electral_Method_MVP_F767/MAPA_DOPSOFT_F767_MVP_W40221.xlsx) | Registradores do produto F767 |
 | [IHM Delta](hmi/mvp/README.md) | Mockup, parâmetros seriais e integração do parceiro |
 | [Bancada F767](fw/testbench/MVP_F767_Hardware_Bench/README.md) | Diagnóstico, simulação e base de drivers |
 | [Escopo e validação](docs/mvp/README.md) | Arquitetura atual e critérios de aceite |

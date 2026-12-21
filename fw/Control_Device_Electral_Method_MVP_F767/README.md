@@ -1,7 +1,7 @@
 # THERMA-2 para STM32F767ZIT6U
 
 - [Pinagem da shield F767](PINOUT_SHIELD_F767_MVP.xlsx)
-- [Mapa Modbus atualizado para a Delta](MAPA_DOPSOFT_F767_MVP.xlsx)
+- [Mapa Modbus atualizado para a Delta](MAPA_DOPSOFT_F767_MVP_W40221.xlsx)
 - [Contrato de arquivamento e consulta](ARQUIVAMENTO_DELTA.md)
 
 Execute `python fw/testbench/MVP_F767_Hardware_Bench/tools/build.py --production`
