@@ -13,6 +13,10 @@ void adc_init(void);
 void adc_step(uint32_t now);
 int adc_current_json(char *out,size_t capacity);
 int adc_json(char *out,size_t capacity);
+#ifdef THERMA_BENCH_IO
+bool adc_current_read_mv(uint16_t *mv);
+bool adc_current_read_ua(uint32_t *ua);
+#endif
 #ifdef THERMA_PRODUCTION
 /* The commutation callback must only write GPIO. It runs with IRQs masked. */
 typedef void (*adc_tsp_commutate_fn)(void);

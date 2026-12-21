@@ -1,5 +1,5 @@
 #include "oven_link.h"
-#ifdef THERMA_PRODUCTION
+#if defined(THERMA_PRODUCTION) || defined(THERMA_BENCH_IO)
 #include "bench_config.h"
 #include "modbus_read.h"
 #include <string.h>
@@ -12,6 +12,18 @@ static int16_t pv;
 static bool target_sent,cancel_pending,ack_sent;
 static uint8_t request[13];
 static size_t request_size;
+#ifdef THERMA_BENCH_IO
+static bool bench_valid;
+static uint16_t bench_state,bench_target;
+
+bool oven_bench_read(int16_t *temperature,uint16_t *mode,uint16_t *setpoint)
+{
+    *temperature=pv;
+    *mode=bench_state;
+    *setpoint=bench_target;
+    return bench_valid;
+}
+#endif
 
 bool oven_request(uint16_t next)
 {
@@ -75,6 +87,12 @@ size_t oven_frame(uint8_t *out)
         tx=POLL_TX;
         (void)mb_read_request(request,MVP_OVEN_RS485_ADDRESS,READ_STATE,4);
         request_size=8;
+#ifdef THERMA_BENCH_IO
+    }else if(state==OVEN_IDLE){
+        tx=POLL_TX;
+        (void)mb_read_request(request,MVP_OVEN_RS485_ADDRESS,READ_STATE,4);
+        request_size=8;
+#endif
     }else return 0;
     const uint16_t crc=mb_crc16(request,request_size-2U);
     request[request_size-2U]=(uint8_t)crc;
@@ -85,6 +103,9 @@ size_t oven_frame(uint8_t *out)
 
 void oven_transport_error(void)
 {
+#ifdef THERMA_BENCH_IO
+    bench_valid=false;
+#endif
     if(tx==CANCEL_TX)cancel_pending=false;
     else if(state!=OVEN_IDLE)state=OVEN_ERROR;
     tx=NO_TX;
@@ -95,8 +116,22 @@ void oven_reply(const uint8_t *frame,size_t length)
     if(tx==POLL_TX){
         uint16_t words[4];
         uint8_t exception;
-        if(mb_read_response(frame,length,MVP_OVEN_RS485_ADDRESS,4,words,&exception)!=MB_OK ||
-           words[2]!=token || words[3]!=target || words[0]<1U || words[0]==3U || words[0]>4U){
+        if(mb_read_response(frame,length,MVP_OVEN_RS485_ADDRESS,4,words,&exception)!=MB_OK){
+            oven_transport_error();
+            return;
+        }
+#ifdef THERMA_BENCH_IO
+        if(state==OVEN_IDLE && !cancel_pending){
+            if(words[0]>4U){oven_transport_error();return;}
+            pv=mb_signed_word(words[1]);
+            bench_state=words[0];
+            bench_target=words[3];
+            bench_valid=true;
+            tx=NO_TX;
+            return;
+        }
+#endif
+        if(words[2]!=token || words[3]!=target || words[0]<1U || words[0]==3U || words[0]>4U){
             oven_transport_error();
             return;
         }

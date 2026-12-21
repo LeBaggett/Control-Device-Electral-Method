@@ -142,7 +142,7 @@
 #define BENCH_SIM_AMBIENT_TENTHS 250
 #define BENCH_SIM_MAX_HEAT_S 120U
 #define BENCH_SIM_SOURCE1_STEP_MA 250U
-#define BENCH_SIM_SOURCE1_MAX_MA 1750U
+#define BENCH_SIM_SOURCE1_MAX_MA 2000U
 #define BENCH_SIM_MEASURE_UA 2000U
 
 /* Board pin assignments. GPIO symbols are expanded only in hardware files. */

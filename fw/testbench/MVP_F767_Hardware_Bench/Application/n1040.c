@@ -11,7 +11,7 @@ static const uint8_t addresses[N1040_MAX_NODES]={BENCH_N1040_ADDR1,BENCH_N1040_A
 static uint32_t scheduled,sent,observed_uart_errors;
 static unsigned slot,kind;
 static uint16_t expected_count;
-#ifdef THERMA_PRODUCTION
+#if defined(THERMA_PRODUCTION) || defined(THERMA_BENCH_IO)
 static bool oven_waiting, oven_turn;
 #endif
 static void fail(volatile n1040_node_t *n,unsigned error){
@@ -22,7 +22,7 @@ void n1040_init(uint32_t now){
  g_n1040_debug.enabled=BENCH_N1040_ENABLED;g_n1040_debug.count=BENCH_N1040_COUNT;
  for(unsigned i=0;i<BENCH_N1040_COUNT;i++)g_n1040_debug.node[i].address=addresses[i];
  slot=kind=0;scheduled=now;observed_uart_errors=0;
-#ifdef THERMA_PRODUCTION
+#if defined(THERMA_PRODUCTION) || defined(THERMA_BENCH_IO)
  oven_waiting=false;oven_turn=true;
 #endif
  if(BENCH_N1040_ENABLED)rs485_init(now);
@@ -38,7 +38,7 @@ void n1040_step(uint32_t now){
  if(g_n1040_debug.waiting && observed_uart_errors!=g_rs485_debug.uart_errors){
   fail(n,8);advance();
  }
-#ifdef THERMA_PRODUCTION
+#if defined(THERMA_PRODUCTION) || defined(THERMA_BENCH_IO)
  if(oven_waiting && observed_uart_errors!=g_rs485_debug.uart_errors){
   oven_transport_error();oven_waiting=false;
  }
@@ -46,7 +46,7 @@ void n1040_step(uint32_t now){
  observed_uart_errors=g_rs485_debug.uart_errors;
  uint8_t frame[64];size_t length=rs485_take_frame(frame,sizeof(frame));
  if(length){
-#ifdef THERMA_PRODUCTION
+#if defined(THERMA_PRODUCTION) || defined(THERMA_BENCH_IO)
   if(oven_waiting){oven_reply(frame,length);oven_waiting=false;}
   else
 #endif
@@ -79,7 +79,7 @@ void n1040_step(uint32_t now){
  if(g_n1040_debug.waiting && (uint32_t)(now-sent)>=BENCH_N1040_TIMEOUT_MS){
   n->timeouts++;fail(n,1);advance();
  }
-#ifdef THERMA_PRODUCTION
+#if defined(THERMA_PRODUCTION) || defined(THERMA_BENCH_IO)
  if(oven_waiting && now-sent>=BENCH_N1040_TIMEOUT_MS){
   oven_transport_error();oven_waiting=false;
  }
@@ -94,7 +94,7 @@ void n1040_step(uint32_t now){
   if(!fresh)v->online=0;
  }
  if(!g_n1040_debug.waiting && (uint32_t)(now-scheduled)>=BENCH_N1040_POLL_MS && !rs485_busy()){
-#ifdef THERMA_PRODUCTION
+#if defined(THERMA_PRODUCTION) || defined(THERMA_BENCH_IO)
   if(oven_waiting)return;
   if(oven_turn){
    uint8_t oven_request_frame[13];

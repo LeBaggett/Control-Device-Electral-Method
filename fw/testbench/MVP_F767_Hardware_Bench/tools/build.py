@@ -19,7 +19,7 @@ build=(root.parents[1]/target if production else root)/'Build'
 build.mkdir(exist_ok=True)
 include=['Core/Inc','Application','Application/board','Application/ui','LWIP/Target','LWIP/App',vendor/'hal/Inc',vendor/'hal/Inc/Legacy',shared/'Drivers/CMSIS/Include',vendor/'device/Include',shared/'Drivers/BSP/Components/lan8742',shared/'Middlewares/Third_Party/LwIP/src/include']
 flags=['-mcpu=cortex-m7','-mthumb','-mfpu=fpv5-d16','-mfloat-abi=hard','-DSTM32F767xx','-DUSE_HAL_DRIVER','-Og','-g3','-ffunction-sections','-fdata-sections','-fno-common']+['-I'+str(root/p) for p in include]
-flags += ['-DBENCH_CURRENT_ADC_ENABLED='+os.environ.get('BENCH_CURRENT_ADC_ENABLED','1' if production else '0')]
+flags += ['-DBENCH_CURRENT_ADC_ENABLED='+os.environ.get('BENCH_CURRENT_ADC_ENABLED','1')]
 if production:
  body=(build.parent/'analyzer.html').read_bytes()
  response=(f'HTTP/1.0 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n'
@@ -27,6 +27,8 @@ if production:
  rows=[','.join(map(str,response[i:i+24])) for i in range(0,len(response),24)]
  (build/'mvp_analyzer_http.h').write_text('static const unsigned char mvp_analyzer_http[]={\n'+',\n'.join(rows)+'\n};\n')
  flags.extend(['-DTHERMA_PRODUCTION=1','-I'+str(build)])
+else:
+ flags.append('-DTHERMA_BENCH_IO=1')
 hal=['hal_dac','hal_dac_ex','hal_adc','hal_adc_ex','hal_tim','hal_tim_ex','hal','hal_cortex','hal_dma','hal_dma_ex','hal_eth','hal_flash','hal_flash_ex','hal_gpio','hal_pwr','hal_pwr_ex','hal_rcc','hal_rcc_ex','hal_uart','hal_uart_ex']
 sources=list((root/'Core/Src').glob('*.c'))+list((root/'Application').rglob('*.c'))+list((root/'LWIP').rglob('*.c'))
 sources=[p for p in sources if 'tests' not in p.parts]

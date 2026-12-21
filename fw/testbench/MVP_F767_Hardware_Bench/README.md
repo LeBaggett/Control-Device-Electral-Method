@@ -1,5 +1,7 @@
 # Bancada temporária THERMA-2 — NUCLEO-F767ZI
 
+- [MAX471, estufa e lista de corrente no DOPSoft](TESTBENCH_DOPSOFT_SENSORES.md)
+
 > Este diretório contém o testbench e os drivers compartilhados com o alvo
 > [MVP F767](../../Control_Device_Electral_Method_MVP_F767/README.md).
 > Os exemplos e planilhas antigas abaixo descrevem revisões de bancada.

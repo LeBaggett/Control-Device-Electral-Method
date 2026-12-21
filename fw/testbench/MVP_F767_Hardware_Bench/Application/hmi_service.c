@@ -9,6 +9,7 @@
 #include "source2.h"
 #include "procedure.h"
 #include "history_bridge.h"
+#include "oven_link.h"
 #include <stdio.h>
 #include <string.h>
 volatile hmi_debug_t g_hmi_debug;
@@ -48,6 +49,26 @@ void hmi_register_snapshot(uint16_t r[HMI_REGISTER_COUNT],uint32_t now){
  r[HMI_REG_SOURCE2_DAC_CODE]=(uint16_t)g_source2_debug.dac_code;r[HMI_REG_SOURCE2_COMMAND_MV]=(uint16_t)g_source2_debug.command_mv;
  r[HMI_REG_SOURCE2_STATE]=(uint16_t)g_source2_debug.state;r[HMI_REG_SOURCE2_ERROR]=(uint16_t)g_source2_debug.last_error;
  procedure_snapshot(r);
+#ifdef THERMA_BENCH_IO
+ uint16_t mv=0,oven_state=0,oven_target=0,flags=0;
+ uint32_t ua=0;
+ int16_t oven_pv=0;
+ if(adc_current_read_mv(&mv)){r[HMI_REG_BENCH_CURRENT_MV]=mv;flags|=1U;}
+ if(adc_current_read_ua(&ua)){
+  const uint32_t ma=ua/1000U+(ua%1000U>=500U);
+  r[HMI_REG_BENCH_CURRENT_MA]=(uint16_t)(ma>65535U?65535U:ma);
+  r[HMI_REG_BENCH_CURRENT_UA_LO]=(uint16_t)ua;
+  r[HMI_REG_BENCH_CURRENT_UA_HI]=(uint16_t)(ua>>16);
+  flags|=2U;
+ }
+ if(oven_bench_read(&oven_pv,&oven_state,&oven_target)){
+  r[HMI_REG_BENCH_OVEN_PV]=(uint16_t)oven_pv;
+  r[HMI_REG_BENCH_OVEN_STATE]=oven_state;
+  r[HMI_REG_BENCH_OVEN_TARGET]=oven_target;
+  flags|=4U;
+ }
+ r[HMI_REG_BENCH_SENSOR_FLAGS]=flags;
+#endif
 #ifdef THERMA_PRODUCTION
  history_snapshot(r,now);
 #endif

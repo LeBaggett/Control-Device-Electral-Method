@@ -272,7 +272,7 @@ static bool current_from_block(uint32_t *ua)
 }
 #endif
 
-#ifdef THERMA_PRODUCTION
+#if defined(THERMA_PRODUCTION) || defined(THERMA_BENCH_IO)
 bool adc_current_read_ua(uint32_t *ua)
 {
 #if BENCH_CURRENT_ADC_ENABLED
@@ -283,6 +283,20 @@ bool adc_current_read_ua(uint32_t *ua)
 #endif
 }
 
+#endif
+
+#ifdef THERMA_BENCH_IO
+bool adc_current_read_mv(uint16_t *mv)
+{
+#if BENCH_CURRENT_ADC_ENABLED
+ if(!mv || !g_adc_debug.valid || shared_current.maximum>=4095U)return false;
+ *mv=(uint16_t)shared_current.millivolts;
+ return true;
+#else
+ (void)mv;
+ return false;
+#endif
+}
 #endif
 
 int adc_current_json(char *out,size_t capacity){
