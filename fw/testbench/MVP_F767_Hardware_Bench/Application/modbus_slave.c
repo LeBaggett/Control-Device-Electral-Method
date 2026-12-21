@@ -1,5 +1,6 @@
 #include "hmi_register_map.h"
 #include "history_bridge.h"
+#include "procedure.h"
 #include "modbus_slave.h"
 #include "modbus_read.h"
 #include <string.h>
@@ -26,10 +27,14 @@ size_t mb_slave_handle(const uint8_t *q,size_t n,uint8_t address,const uint16_t 
   uint16_t quantity=((uint16_t)q[4]<<8)|q[5];
 #ifdef THERMA_PRODUCTION
   offset=((uint16_t)q[2]<<8)|q[3];
-  if(offset==HMI_REG_HISTORY_REPLY){
-   if(quantity<4U || quantity>36U || q[6]!=2U*quantity || n!=9U+2U*quantity)
+  if(offset==HMI_REG_HISTORY_REPLY || offset==HMI_REG_LOT_DB_LOT){
+   const uint16_t maximum=offset==HMI_REG_HISTORY_REPLY?36U:
+       HMI_REG_LOT_DB_END-HMI_REG_LOT_DB_LOT;
+   if(quantity<4U || quantity>maximum || offset+quantity>count ||
+      q[6]!=2U*quantity || n!=9U+2U*quantity)
     exception=3;
-   else exception=history_submit(q+7,quantity,now);
+   else if(offset==HMI_REG_HISTORY_REPLY)exception=history_submit(q+7,quantity,now);
+   else exception=procedure_lot_db_load(q+7,quantity);
    if(exception){
     reply[0]=address;reply[1]=0x90U;reply[2]=exception;
     *result=SLAVE_EXCEPTION;return finish(reply,3);

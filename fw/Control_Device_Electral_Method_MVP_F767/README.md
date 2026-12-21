@@ -106,11 +106,10 @@ menor que 80 °C não gera plano de calibração.
 | W40178 | R | K médio assinado em °C/V para exibição |
 | W40179–W40181 | R | Quantidade de patamares, inicial e alvo em décimos de °C |
 
-A versão atual mantém em RAM a qualificação de um lote por vez. O
-cadastro precisa preservar o ID do part number. A restauração da
-qualificação após reiniciar ainda está pendente. Os campos legados
-W40071–W40073 permanecem reservados para compatibilidade, sem comandar
-os patamares do MVP.
+O banco de dados da Delta mantém a qualificação persistente. A
+[IHM transfere os resultados do lote selecionado](QUALIFICACAO_DELTA.md)
+e o F767 recalcula a aptidão em RAM. Os campos legados W40071–W40073
+permanecem reservados e não comandam os patamares do MVP.
 
 A estufa será escrava RS485 no endereço reservado 244. O F767 solicita
 o alvo, aguarda o sinal de estabilização, coleta Vf e confirma a coleta

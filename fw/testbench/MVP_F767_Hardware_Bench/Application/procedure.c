@@ -63,6 +63,72 @@ static lot_qualification_t qualification;
 static uint16_t configured_pn, configured_dut, active_pn, active_dut, active_cal_target;
 static double candidate_unrounded;
 
+enum { LOT_DB_HEADER_WORDS=4, LOT_DB_WORDS_PER_DUT=3 };
+_Static_assert(HMI_REG_LOT_DB_END-HMI_REG_LOT_DB_FIRST_DUT ==
+               MVP_K_REQUIRED_DUTS*LOT_DB_WORDS_PER_DUT,"Lot DB map size");
+
+static uint16_t lot_db_word(const uint8_t *data,unsigned i)
+{
+    return (uint16_t)(((uint16_t)data[2U*i]<<8)|data[2U*i+1U]);
+}
+
+static int32_t lot_db_k(double k)
+{
+    return (int32_t)lround(k*1000.0);
+}
+
+uint8_t procedure_lot_db_load(const uint8_t *words,size_t count)
+{
+    if(p.state!=IDLE)return 4;
+    if(!words || count<LOT_DB_HEADER_WORDS)return 3;
+    const uint16_t lot=lot_db_word(words,0), pn=lot_db_word(words,1);
+    const uint16_t target=lot_db_word(words,2), total=lot_db_word(words,3);
+    if(!lot || lot!=p.form[HMI_REG_LOT-HMI_REG_COMMAND] ||
+       !pn || pn!=configured_pn || target!=(uint16_t)p.configured_limit ||
+       !lot_plan_points(target) || total>MVP_K_REQUIRED_DUTS ||
+       count!=(size_t)LOT_DB_HEADER_WORDS+(size_t)total*LOT_DB_WORDS_PER_DUT)return 3;
+    lot_qualification_t loaded={.lot=lot,.partnumber=pn,.target=target};
+    for(unsigned i=0;i<total;i++){
+        const unsigned base=LOT_DB_HEADER_WORDS+i*LOT_DB_WORDS_PER_DUT;
+        const uint32_t bits=(uint32_t)lot_db_word(words,base+1U) |
+                            ((uint32_t)lot_db_word(words,base+2U)<<16);
+        /* The accepted K range is strictly negative, in milli-°C/V. */
+        if(!(bits&UINT32_C(0x80000000)))return 3;
+        const int64_t scaled=(int64_t)bits-INT64_C(4294967296);
+        if(!lot_accept(&loaded,lot,pn,target,lot_db_word(words,base),
+                       (double)scaled/1000.0))return 3;
+    }
+    /* A delayed database response must not roll back an accepted DUT. */
+    if(lot_matches(&qualification,lot,pn,target)){
+        for(unsigned i=0;i<qualification.count;i++){
+            unsigned j=0;
+            while(j<loaded.count && loaded.dut[j]!=qualification.dut[i])++j;
+            if(j==loaded.count || lot_db_k(loaded.k[j])!=lot_db_k(qualification.k[i]))
+                return 3;
+        }
+    }
+    qualification=loaded;
+    return 0;
+}
+
+static void lot_db_snapshot(uint16_t *r)
+{
+    if(!lot_matches(&qualification,p.form[HMI_REG_LOT-HMI_REG_COMMAND],
+                    configured_pn,(uint16_t)p.configured_limit) ||
+       !qualification.lot)return;
+    r[HMI_REG_LOT_DB_LOT]=qualification.lot;
+    r[HMI_REG_LOT_DB_PN]=qualification.partnumber;
+    r[HMI_REG_LOT_DB_TARGET]=qualification.target;
+    r[HMI_REG_LOT_DB_COUNT]=(uint16_t)qualification.count;
+    for(unsigned i=0;i<qualification.count;i++){
+        const unsigned base=HMI_REG_LOT_DB_FIRST_DUT+i*LOT_DB_WORDS_PER_DUT;
+        const uint32_t bits=(uint32_t)lot_db_k(qualification.k[i]);
+        r[base]=qualification.dut[i];
+        r[base+1U]=(uint16_t)bits;
+        r[base+2U]=(uint16_t)(bits>>16);
+    }
+}
+
 static void archive_complete(void)
 {
     archive.session=p.session;
@@ -391,7 +457,8 @@ static uint16_t command(uint16_t cmd,uint32_t now)
         if(p.state!=REVIEW || p.operation!=K_CAL)return BAD_STATE;
 #ifdef THERMA_PRODUCTION
         if(!lot_accept(&qualification,p.active[HMI_REG_LOT-HMI_REG_COMMAND],
-                       active_pn,active_cal_target,active_dut,candidate_unrounded))
+                       active_pn,active_cal_target,active_dut,
+                       lot_db_k(candidate_unrounded)/1000.0))
             return BAD_PARAMETERS;
 #endif
         p.saved_lot=p.active[HMI_REG_LOT-HMI_REG_COMMAND];
@@ -811,6 +878,7 @@ void procedure_snapshot(uint16_t *r)
 {
 #ifdef THERMA_PRODUCTION
     archive_snapshot(r);
+    lot_db_snapshot(r);
     const uint16_t target=(uint16_t)p.configured_limit;
     const unsigned points=lot_plan_points(target);
     r[HMI_REG_PARTNUMBER_ID]=configured_pn;
