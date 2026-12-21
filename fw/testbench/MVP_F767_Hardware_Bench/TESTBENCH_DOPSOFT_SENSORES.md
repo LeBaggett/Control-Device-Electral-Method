@@ -42,3 +42,10 @@ só atualiza o formulário. As saídas de potência ficam bloqueadas.
 
 Esses endereços novos são exclusivos do testbench. No build
 `--production`, W40106 a W40113 pertencem ao arquivamento de ensaios.
+
+## Diagnóstico web
+
+Na página inicial do testbench, o painel de fontes mostra a tensão do
+MAX471 e a corrente quando calibrada. A seção RS485 mostra o PV, o
+alvo e o estado da estufa. Para debug em JSON, consulte `/api/current`
+e o objeto `oven` em `/api/n1040`.

@@ -142,7 +142,19 @@ int n1040_json(char *out,size_t capacity){
   if(n<0 || (size_t)n>=capacity-used)goto truncated;
   used+=(size_t)n;
  }
+#ifdef THERMA_BENCH_IO
+ int16_t pv;
+ uint16_t state,target;
+ const bool valid=oven_bench_read(&pv,&state,&target);
+ n=snprintf(out+used,capacity-used,
+    "],\"oven\":{\"address\":%u,\"valid\":%s,\"pv_tenths\":%d,"
+    "\"state\":%u,\"target_tenths\":%u}}",MVP_OVEN_RS485_ADDRESS,
+    valid?"true":"false",(int)pv,(unsigned)state,(unsigned)target);
+ if(n<0 || (size_t)n>=capacity-used)goto truncated;
+ return (int)(used+(size_t)n);
+#else
  if(capacity-used<3)goto truncated;
  out[used++]=']';out[used++]='}';out[used]=0;return (int)used;
+#endif
 truncated:out[0]=0;return -1;
 }
