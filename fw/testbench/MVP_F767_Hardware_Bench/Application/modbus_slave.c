@@ -45,6 +45,7 @@ size_t mb_slave_handle(const uint8_t *q,size_t n,uint8_t address,const uint16_t 
      !(offset>=HMI_REG_COMMAND && offset<=HMI_REG_SEQUENCE) && offset!=HMI_REG_SELECT_SAMPLE && offset!=HMI_REG_FAULT_INPUT && offset!=HMI_REG_DUT_LIMIT
 #ifdef THERMA_PRODUCTION
      && offset!=HMI_REG_ARCHIVE_INDEX && offset!=HMI_REG_ARCHIVE_ACK
+     && offset!=HMI_REG_PARTNUMBER_ID && offset!=HMI_REG_CAL_DUT_ID
 #endif
      ))exception=2;
   else if(!writer)exception=1;

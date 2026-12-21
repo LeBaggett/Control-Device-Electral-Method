@@ -7,6 +7,7 @@
 #include "mvp_sources.h"
 #include "mvp_tsp_switch.h"
 #include "source2.h"
+#include "lot_qualification.h"
 #endif
 #include <stdbool.h>
 #include <stdarg.h>
@@ -56,6 +57,10 @@ static struct {
     int16_t k, limit;
     sample_t samples[BENCH_SESSION_SAMPLES];
 } archive;
+
+static lot_qualification_t qualification;
+static uint16_t configured_pn, configured_dut, active_pn, active_dut, active_cal_target;
+static double candidate_unrounded;
 
 static void archive_complete(void)
 {
@@ -179,6 +184,8 @@ void procedure_init(void)
     memset(&p,0,sizeof(p));
 #ifdef THERMA_PRODUCTION
     memset(&archive,0,sizeof(archive));
+    memset(&qualification,0,sizeof(qualification));
+    configured_pn=configured_dut=active_pn=active_dut=active_cal_target=0;
 #endif
 }
 
@@ -266,7 +273,9 @@ static uint16_t start(uint16_t operation,uint32_t now)
         return BAD_STATE;
     }
     if(operation==K_CAL){
-        /* Oven PV register, format and scaling have not been configured. */
+        if(!p.form[HMI_REG_LOT-HMI_REG_COMMAND] || !configured_pn || !configured_dut ||
+           !lot_plan_points((uint16_t)p.configured_limit))return BAD_PARAMETERS;
+        /* Setpoint, stabilized and capture acknowledgement are pending the oven map. */
         p.fault=23;
         return BAD_STATE;
     }
@@ -284,11 +293,22 @@ static uint16_t start(uint16_t operation,uint32_t now)
         return BAD_PARAMETERS;
 #endif
     if(operation==TSP){
+#ifdef THERMA_PRODUCTION
+        double mean,cv;
+        if(!lot_matches(&qualification,f[HMI_REG_LOT-HMI_REG_COMMAND],configured_pn,
+                        (uint16_t)p.configured_limit) || !lot_quality(&qualification,&mean,&cv)){
+            p.fault=25;
+            return BAD_STATE;
+        }
+        const int16_t k=(int16_t)lround(mean);
+#else
         int16_t k=(int16_t)f[HMI_REG_K-HMI_REG_COMMAND];
         if(!k && p.saved_lot==f[HMI_REG_LOT-HMI_REG_COMMAND])k=p.saved_k;
-        if(!f[HMI_REG_LOT-HMI_REG_COMMAND] || (f[HMI_REG_SOURCE-HMI_REG_COMMAND]!=1 && f[HMI_REG_SOURCE-HMI_REG_COMMAND]!=2) || !f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND] || !f[HMI_REG_HEAT_S-HMI_REG_COMMAND] ||
-           f[HMI_REG_HEAT_S-HMI_REG_COMMAND]>BENCH_SIM_MAX_HEAT_S || k>=0 ||
+#endif
+        if(!f[HMI_REG_LOT-HMI_REG_COMMAND] || (f[HMI_REG_SOURCE-HMI_REG_COMMAND]!=1 && f[HMI_REG_SOURCE-HMI_REG_COMMAND]!=2) || !f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND] || k>=0 ||
 #ifndef THERMA_PRODUCTION
+           !f[HMI_REG_HEAT_S-HMI_REG_COMMAND] ||
+           f[HMI_REG_HEAT_S-HMI_REG_COMMAND]>BENCH_SIM_MAX_HEAT_S ||
            (f[HMI_REG_SOURCE-HMI_REG_COMMAND]==1 && (f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND]>BENCH_SIM_SOURCE1_MAX_MA || f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND]%BENCH_SIM_SOURCE1_STEP_MA)) ||
 #endif
            (f[HMI_REG_SOURCE-HMI_REG_COMMAND]==2 && f[HMI_REG_CURRENT_MA-HMI_REG_COMMAND]>BENCH_SOURCE2_MAX_MA))return BAD_PARAMETERS;
@@ -308,6 +328,9 @@ static uint16_t start(uint16_t operation,uint32_t now)
 #endif
         memcpy(p.active,f,sizeof(p.active));
         p.active[HMI_REG_K-HMI_REG_COMMAND]=(uint16_t)k;
+#ifdef THERMA_PRODUCTION
+        p.active[HMI_REG_HEAT_S-HMI_REG_COMMAND]=MVP_TSP_HEATING_LIMIT_S;
+#endif
     }else if(operation==K_CAL){
 #ifndef THERMA_PRODUCTION
         if(!f[HMI_REG_LOT-HMI_REG_COMMAND] || (int16_t)f[HMI_REG_CAL_MIN-HMI_REG_COMMAND]<BENCH_SIM_CAL_MIN_TENTHS ||
@@ -323,6 +346,12 @@ static uint16_t start(uint16_t operation,uint32_t now)
            (int16_t)f[HMI_REG_SENSOR_REFERENCE-HMI_REG_COMMAND]>BENCH_SIM_CAL_MAX_TENTHS)return BAD_PARAMETERS;
         memcpy(p.active,f,sizeof(p.active));
     }
+#ifdef THERMA_PRODUCTION
+    active_pn=configured_pn;
+    active_dut=configured_dut;
+    active_cal_target=(uint16_t)p.configured_limit;
+    candidate_unrounded=0;
+#endif
     p.operation=operation;
 #ifdef THERMA_PRODUCTION
     p.active_limit=operation==TSP?p.configured_limit:0;
@@ -350,6 +379,11 @@ static uint16_t command(uint16_t cmd,uint32_t now)
         return ACCEPTED;
     case ACCEPT_K:
         if(p.state!=REVIEW || p.operation!=K_CAL)return BAD_STATE;
+#ifdef THERMA_PRODUCTION
+        if(!lot_accept(&qualification,p.active[HMI_REG_LOT-HMI_REG_COMMAND],
+                       active_pn,active_cal_target,active_dut,candidate_unrounded))
+            return BAD_PARAMETERS;
+#endif
         p.saved_lot=p.active[HMI_REG_LOT-HMI_REG_COMMAND];
         p.saved_k=p.candidate;
         finish(SAVED,now);
@@ -406,6 +440,14 @@ uint8_t procedure_write(uint16_t address,uint16_t value,uint32_t now)
     }
 #endif
     if(address==HMI_REG_SELECT_SAMPLE){p.selected=value;return 0;}
+#ifdef THERMA_PRODUCTION
+    if(address==HMI_REG_PARTNUMBER_ID || address==HMI_REG_CAL_DUT_ID){
+        if(p.state!=IDLE)return 4;
+        if(address==HMI_REG_PARTNUMBER_ID)configured_pn=value;
+        else configured_dut=value;
+        return 0;
+    }
+#endif
     if(address==HMI_REG_DUT_LIMIT){
         if((int16_t)value<=0 || (int16_t)value>BENCH_DUT_MAX_LIMIT_TENTHS)return 3;
         p.configured_limit=(int16_t)value;
@@ -452,6 +494,9 @@ static void fit_calibration(uint32_t now)
     p.fit_r2=quality>0?(uint16_t)(10000.0f*quality+0.5f):0;
     p.fit_residual_uv=peak>=65.535f?UINT16_MAX:(uint16_t)(peak*1000.0f+0.5f);
     p.candidate=(int16_t)(k-0.5f);
+#ifdef THERMA_PRODUCTION
+    candidate_unrounded=k;
+#endif
     enter(REVIEW,now);
 }
 
@@ -673,6 +718,23 @@ void procedure_snapshot(uint16_t *r)
 {
 #ifdef THERMA_PRODUCTION
     archive_snapshot(r);
+    const uint16_t target=(uint16_t)p.configured_limit;
+    const unsigned points=lot_plan_points(target);
+    r[HMI_REG_PARTNUMBER_ID]=configured_pn;
+    r[HMI_REG_CAL_DUT_ID]=configured_dut;
+    r[HMI_REG_CAL_PLAN_POINTS]=(uint16_t)points;
+    r[HMI_REG_CAL_PLAN_FIRST]=lot_plan_temperature(target,0);
+    r[HMI_REG_CAL_PLAN_TARGET]=points?target:0U;
+    r[HMI_REG_LOT_CV_BP]=UINT16_MAX;
+    if(lot_matches(&qualification,p.form[HMI_REG_LOT-HMI_REG_COMMAND],configured_pn,target)){
+        double mean,cv;
+        r[HMI_REG_LOT_TEST_READY]=lot_quality(&qualification,&mean,&cv);
+        r[HMI_REG_LOT_CAL_COUNT]=(uint16_t)qualification.count;
+        if(cv>=0){
+            r[HMI_REG_LOT_MEAN_K]=(uint16_t)(int16_t)lround(mean);
+            r[HMI_REG_LOT_CV_BP]=cv>=655.34?65534U:(uint16_t)lround(cv*100.0);
+        }
+    }
 #endif
     memcpy(&r[HMI_REG_COMMAND],p.form,sizeof(p.form));
     r[HMI_REG_SEQUENCE]=p.seq;

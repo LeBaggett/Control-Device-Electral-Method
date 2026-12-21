@@ -78,16 +78,52 @@ precisa ser caracterizada. Configure a sensibilidade em
 sensibilidade zero, a corrente fica indisponivel e o mapa legado
 exibe zero. A sessao preserva internamente a validade de cada amostra.
 
-## Calibração K com temperatura da estufa
+## Calibração K e qualificação do lote
 
-O endereço 244 fica reservado para a estufa no barramento RS485 dos
-NOVUS. O firmware não comanda a estufa. O valor de processo (PV)
-lido da estufa será a referência dos pontos de calibração. O TSP usa os NOVUS na still air. A calibração K não usa o teto do TSP. A leitura válida da estufa permanece
-necessária para aceitar um ponto de calibração.
+A Delta cadastra lote, part number e temperatura máxima. O firmware usa um
+identificador numérico de part number associado ao cadastro da IHM. Cada
+peça tem um ID numérico único no lote. São aceitos 12 resultados de K
+de peças distintas. O teste usa a média do lote somente quando o desvio
+padrão amostral dividido pelo módulo da média é estritamente menor que 3%.
+A entrada manual de K não libera o TSP no alvo MVP. Falha 25 indica lote
+sem qualificação.
 
-Enquanto o registrador, formato e escala do PV da estufa não estiverem
-configurados, o firmware rejeita o comando de calibração K e publica a
-falha 23. O mapa da Delta permanece o mesmo.
+O primeiro patamar é 30 °C. O último é a temperatura máxima cadastrada.
+O número de intervalos é a parte inteira de (máxima − 30 °C) ÷ 50 °C.
+O firmware distribui os intervalos em décimos de grau, com pelo menos
+50 °C entre patamares e dois patamares no total. O cadastro com máxima
+menor que 80 °C não gera plano de calibração.
+
+| DOPSoft | Acesso | Dado |
+| --- | --- | --- |
+| W40066 | RW | ID do lote |
+| W40103 | RW | Temperatura máxima do DUT em décimos de °C, enviada pelo cadastro |
+| W40173 | RW | ID numérico do part number, de 1 a 65535 |
+| W40174 | RW | ID da peça no lote, de 1 a 65535 |
+| W40175 | R | Quantidade de peças calibradas do lote selecionado |
+| W40176 | R | Dispersão em centésimos de ponto percentual, 65535 se indisponível |
+| W40177 | R | 1 se o lote está apto ao TSP |
+| W40178 | R | K médio assinado em °C/V para exibição |
+| W40179–W40181 | R | Quantidade de patamares, inicial e alvo em décimos de °C |
+
+A versão atual mantém em RAM a qualificação de um lote por vez. O
+cadastro precisa preservar o ID do part number. A restauração da
+qualificação após reiniciar ainda está pendente. Os campos legados
+W40071–W40073 permanecem reservados para compatibilidade, sem comandar
+os patamares do MVP.
+
+A estufa será escrava RS485 no endereço reservado 244. O F767 solicita
+o alvo, aguarda o sinal de estabilização, coleta Vf e confirma a coleta
+antes de solicitar o próximo ponto. A estufa controla o aquecimento.
+O timeout de espera serve para encerrar uma espera anormal, sem
+substituir a indicação de estabilização da estufa ou as proteções dela.
+O mapa Modbus para solicitação, leitura de temperatura, estado estável
+e confirmação ainda precisa ser informado. Sem isso, o firmware
+rejeita o início da calibração com falha 23. Os tempos são independentes e configurados no header. O limite inicial de
+aquecimento por corrente no TSP é 60 s, com corte antecipado por proteção.
+W40069 não comanda essa duração no MVP. A espera máxima proposta para a
+estufa é de 10 min por patamar. O timeout da estufa só poderá atuar após
+integrar o protocolo RS485. Os dois valores são provisórios para bancada.
 
 ## Historico na Delta
 
