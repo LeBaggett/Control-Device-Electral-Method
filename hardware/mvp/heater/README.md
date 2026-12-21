@@ -1,6 +1,6 @@
 # Aquecedor externo
 
-> A estufa fica sem comando no firmware atual. O endereço 244 foi reservado na USART2/RS485. O registrador do valor de processo precisa ser identificado para a calibração K.
+> A estufa é escrava 244 na USART2/RS485. O F767 solicita patamares e confirma a coleta. A estufa controla o aquecimento. Veja o [contrato do retrofit](../../../fw/Control_Device_Electral_Method_MVP_F767/PROTOCOLO_ESTUFA_RS485.md).
 
 Requisitos e interface de potência do aquecedor comandado pelo STM32.
 

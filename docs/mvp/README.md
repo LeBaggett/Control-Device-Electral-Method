@@ -13,7 +13,7 @@ barramento dos NOVUS e serve o Thermal Analyzer por Ethernet.
 | Fonte 1 | Banco de oito relés, 250 a 2000 mA em passos de 250 mA. Relés ativos em HIGH; selecionar a fonte antes de alimentar. |
 | Fonte 2 | LT3083, comando nominal por DAC PA4. Limites de firmware de 2 V e 1818 mA. Conferir a escala elétrica. |
 | Corrente | MAX471 compartilhado em PA3. Registra blocos estabilizados de medição e aquecimento. Sensibilidade e zero ainda precisam de calibração. |
-| Calibração K | Executada na estufa. O valor de processo da estufa será lido via RS485 no endereço reservado 244. A rotina fica bloqueada até integrar essa leitura. |
+| Calibração K | Executada na estufa. O F767 solicita cada alvo ao escravo 244, aguarda a indicação de equilíbrio, coleta Vf e confirma a coleta. Falta validar com o retrofit. |
 | Analyzer | Interface do F767 com último ensaio em RAM e consultas ao histórico da Delta. Gravação e resposta do histórico dependem do DOPSoft. |
 | Perda de comunicação | A rotina de ensaio é local ao STM32. A perda da Delta e da Ethernet não é comando de parada. Falhas críticas e parada explícita cortam as fontes. |
 
@@ -23,7 +23,7 @@ barramento dos NOVUS e serve o Thermal Analyzer por Ethernet.
 2. Verificar as oito faixas da fonte 1 e a escala da fonte 2 com carga de teste.
 3. Calibrar o MAX471 e medir a acomodação de Vf e a borda de disparo do ADC.
 4. Rodar TSP completo na still air e verificar atuação por limite, perda de sensor e parada.
-5. Integrar o mapa Modbus da estufa e validar a calibração de K.
+5. Validar o contrato Modbus da estufa com o retrofit e qualificar um lote de 12 DUTs.
 6. Gravar ensaio pela Delta, reiniciar o F767 e recuperar o resultado no Analyzer.
 
 ## Referências

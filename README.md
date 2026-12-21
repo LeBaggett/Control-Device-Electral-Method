@@ -15,7 +15,7 @@ O desenvolvimento H753 tem sua própria branch.
 | [Escopo e validação](docs/mvp/README.md) | Arquitetura atual e critérios de aceite |
 
 O alvo MVP compila com a potência bloqueada. O TSP na still air, o ADC/DMA
-e a interface web estão implementados no firmware. Calibração de K aguarda
-a leitura da estufa via RS485. O histórico persistente aguarda o projeto
+e a interface web estão implementados no firmware. Calibração de K depende
+do retrofit implementar o contrato RS485 da estufa. O histórico persistente aguarda o projeto
 DOPSoft gravar e responder às consultas. O conjunto ainda precisa de
 validação elétrica e funcional em bancada.

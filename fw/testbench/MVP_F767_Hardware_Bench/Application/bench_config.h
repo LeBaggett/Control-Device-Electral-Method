@@ -236,6 +236,8 @@
 #define MVP_K_MAX_CV_PERCENT 3.0
 /* Provisional phase values, independent of each other. */
 #define MVP_OVEN_WAIT_TIMEOUT_MS 600000U
+#define MVP_OVEN_CAPTURE_BAND_TENTHS 5
+#define MVP_K_MEASUREMENT_SOURCE_MA 250U /* PD14 stays in measurement. */
 #define MVP_TSP_HEATING_LIMIT_S 60U
 #define MVP_CASE_NOVUS_ADDRESS BENCH_N1040_ADDR1
 #define MVP_CASE_LIMIT_TOLERANCE_TENTHS 10  /* +1.0 C, clamped to the hard maximum. */

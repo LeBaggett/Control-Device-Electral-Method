@@ -6,7 +6,7 @@
 /* This buffer is in SRAM1 (.bss), accessible by DMA1. D-cache stays OFF.
  * Do not move it to DTCM or enable D-cache without a coherency design. */
 static uint8_t dma_rx[128] __attribute__((aligned(32)));
-static uint8_t tx[8],frame[64],ready[64];
+static uint8_t tx[13],frame[64],ready[64];
 static size_t frame_len,ready_len;
 static uint32_t consumed,tx_started,retry_at;
 static uint8_t overflow,initialized;
@@ -92,7 +92,7 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *h){
 }
 int rs485_busy(void){return !initialized || rx_error || transmitting || ready_len || frame_len || !quiet();}
 int rs485_send(const uint8_t *data,size_t length){
- if(length!=sizeof(tx) || rs485_busy())return 0;
+ if(!data || (length!=8U && length!=sizeof(tx)) || rs485_busy())return 0;
  memcpy(tx,data,length);direction(1);transmitting=1;tx_started=HAL_GetTick();
  if(HAL_UART_Transmit_IT(&g_rs485_uart,tx,(uint16_t)length)!=HAL_OK){direction(0);transmitting=0;rx_error=1;return 0;}
  g_rs485_debug.tx_frames++;return 1;

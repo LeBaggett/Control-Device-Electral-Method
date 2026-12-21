@@ -8,6 +8,7 @@
 #include "mvp_tsp_switch.h"
 #include "source2.h"
 #include "lot_qualification.h"
+#include "oven_link.h"
 #endif
 #include <stdbool.h>
 #include <stdarg.h>
@@ -44,7 +45,7 @@ static struct {
     int16_t candidate, saved_k, sensor_offsets[3];
     uint32_t since, started, switched;
 #ifdef THERMA_PRODUCTION
-    uint32_t baseline_block;
+    uint32_t baseline_block, oven_started;
 #endif
     sample_t samples[BENCH_SESSION_SAMPLES];
 } p;
@@ -192,6 +193,7 @@ void procedure_init(void)
 static void finish(uint16_t outcome,uint32_t now)
 {
 #ifdef THERMA_PRODUCTION
+    if(p.operation==K_CAL)oven_cancel();
     if(p.operation==TSP || p.operation==K_CAL){
         const bool adc_ok=mvp_tsp_switch_stop();
         const bool dac_ok=source2_session_stop();
@@ -272,11 +274,8 @@ static uint16_t start(uint16_t operation,uint32_t now)
         p.fault=24;
         return BAD_STATE;
     }
-    if(operation==K_CAL){
-        if(!p.form[HMI_REG_LOT-HMI_REG_COMMAND] || !configured_pn || !configured_dut ||
-           !lot_plan_points((uint16_t)p.configured_limit))return BAD_PARAMETERS;
-        /* Setpoint, stabilized and capture acknowledgement are pending the oven map. */
-        p.fault=23;
+    if(operation==K_CAL && (!MVP_SOURCES_GPIO_ENABLED || !MVP_TSP_SWITCH_GPIO_ENABLED)){
+        p.fault=21;
         return BAD_STATE;
     }
     if(operation==TSP && (!MVP_SOURCES_GPIO_ENABLED || !MVP_TSP_SWITCH_GPIO_ENABLED)){
@@ -332,7 +331,18 @@ static uint16_t start(uint16_t operation,uint32_t now)
         p.active[HMI_REG_HEAT_S-HMI_REG_COMMAND]=MVP_TSP_HEATING_LIMIT_S;
 #endif
     }else if(operation==K_CAL){
-#ifndef THERMA_PRODUCTION
+#ifdef THERMA_PRODUCTION
+        const uint16_t lot=f[HMI_REG_LOT-HMI_REG_COMMAND], target=(uint16_t)p.configured_limit;
+        if(!lot || !configured_pn || !configured_dut || !lot_plan_points(target))return BAD_PARAMETERS;
+        if(lot_matches(&qualification,lot,configured_pn,target)){
+            if(qualification.count>=MVP_K_REQUIRED_DUTS)return BAD_STATE;
+            for(unsigned i=0;i<qualification.count;i++)
+                if(qualification.dut[i]==configured_dut)return BAD_PARAMETERS;
+        }
+        if(!oven_request(lot_plan_temperature(target,0)))return BAD_STATE;
+        p.oven_started=now;
+        memcpy(p.active,f,sizeof(p.active));
+#else
         if(!f[HMI_REG_LOT-HMI_REG_COMMAND] || (int16_t)f[HMI_REG_CAL_MIN-HMI_REG_COMMAND]<BENCH_SIM_CAL_MIN_TENTHS ||
            (int16_t)f[HMI_REG_CAL_MAX-HMI_REG_COMMAND]>BENCH_SIM_CAL_MAX_TENTHS || (int16_t)f[HMI_REG_CAL_MAX-HMI_REG_COMMAND]>=p.configured_limit || f[HMI_REG_CAL_STEP-HMI_REG_COMMAND]==0 ||
            (int16_t)f[HMI_REG_CAL_MAX-HMI_REG_COMMAND]<=(int16_t)f[HMI_REG_CAL_MIN-HMI_REG_COMMAND])return BAD_PARAMETERS;
@@ -532,6 +542,85 @@ static void tsp_live_sample(uint32_t now,uint16_t mv,int16_t temperature,uint16_
     }
 }
 
+static void k_real_step(uint32_t now)
+{
+    if(p.state==REVIEW)return;
+    int16_t temperature=0;
+    const unsigned oven=oven_status(&temperature);
+    if(oven==OVEN_ERROR || now-p.oven_started>=MVP_OVEN_WAIT_TIMEOUT_MS){
+        tsp_fail(23,now);
+        return;
+    }
+    const uint16_t target=lot_plan_temperature(active_cal_target,p.point);
+    const bool in_band=temperature>=(int32_t)target-MVP_OVEN_CAPTURE_BAND_TENTHS &&
+                       temperature<=(int32_t)target+MVP_OVEN_CAPTURE_BAND_TENTHS;
+    switch(p.state){
+    case PREPARE:
+        if(oven!=OVEN_STABLE || !in_band)return;
+        if(!mvp_sources_begin(1U,MVP_K_MEASUREMENT_SOURCE_MA,now)){
+            tsp_fail(21,now);
+            return;
+        }
+        enter(SELECT_SOURCE,now);
+        break;
+    case SELECT_SOURCE:
+    case BASELINE:
+        if(oven!=OVEN_STABLE || !in_band){
+            mvp_sources_stop();
+            p.relay_on=0;
+            p.selected_source=0;
+            enter(PREPARE,now);
+            return;
+        }
+        if(p.state==SELECT_SOURCE){
+            if(now-p.since>1000U){tsp_fail(21,now);return;}
+            if(mvp_sources_step(now,false)){
+                p.selected_source=1;
+                p.relay_on=1;
+                p.baseline_block=g_adc_debug.blocks;
+                enter(BASELINE,now);
+            }
+            return;
+        }
+        if(now-p.since>500U){tsp_fail(20,now);return;}
+        if(!g_adc_debug.valid || g_adc_debug.blocks-p.baseline_block<2U)return;
+        if(!g_adc_debug.millivolts || g_adc_debug.max_raw>=4095U){tsp_fail(20,now);return;}
+        tsp_live_sample(now,(uint16_t)g_adc_debug.millivolts,temperature,1);
+        if(p.state==FAULT)return;
+        mvp_sources_stop();
+        p.relay_on=0;
+        p.selected_source=0;
+        enter(MEASURE_POINT,now);
+        break;
+    case MEASURE_POINT:
+        if(oven!=OVEN_STABLE || !in_band){
+            /* The readback changed before the capture acknowledgement. */
+            --p.count;
+            enter(PREPARE,now);
+        }else if(oven_confirm()){
+            enter(CAPTURE,now);
+        }
+        break;
+    case CAPTURE:
+        if(oven!=OVEN_CONFIRMED)return;
+        ++p.point;
+        if(p.point==lot_plan_points(active_cal_target)){
+            fit_calibration(now);
+            return;
+        }
+        if(!oven_request(lot_plan_temperature(active_cal_target,p.point))){
+            tsp_fail(23,now);
+            return;
+        }
+        p.oven_started=now;
+        enter(PREPARE,now);
+        break;
+    default:
+        tsp_fail(23,now);
+        break;
+    }
+}
+
 static void tsp_real_step(uint32_t now)
 {
     const uint32_t age=now-p.since;
@@ -629,6 +718,10 @@ void procedure_step(uint32_t now)
 #ifdef THERMA_PRODUCTION
     if(p.operation==TSP){
         tsp_real_step(now);
+        return;
+    }
+    if(p.operation==K_CAL){
+        k_real_step(now);
         return;
     }
 #endif

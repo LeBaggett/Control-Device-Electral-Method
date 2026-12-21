@@ -16,7 +16,7 @@ retido na RAM, inclusive depois da confirmação da Delta.
 
 O alvo mantém a potência bloqueada. A rotina TSP das duas fontes está ligada
 aos drivers e rejeita partida enquanto as saídas estiverem bloqueadas.
-A calibração de K aguarda a leitura da temperatura da estufa via RS485. As rotinas da
+A calibração de K usa o protocolo RS485 da estufa, ainda a validar com o retrofit. As rotinas da
 bancada continuam disponíveis no build padrão.
 
 ## Selecao das fontes
@@ -117,13 +117,17 @@ o alvo, aguarda o sinal de estabilização, coleta Vf e confirma a coleta
 antes de solicitar o próximo ponto. A estufa controla o aquecimento.
 O timeout de espera serve para encerrar uma espera anormal, sem
 substituir a indicação de estabilização da estufa ou as proteções dela.
-O mapa Modbus para solicitação, leitura de temperatura, estado estável
-e confirmação ainda precisa ser informado. Sem isso, o firmware
-rejeita o início da calibração com falha 23. Os tempos são independentes e configurados no header. O limite inicial de
-aquecimento por corrente no TSP é 60 s, com corte antecipado por proteção.
-W40069 não comanda essa duração no MVP. A espera máxima proposta para a
-estufa é de 10 min por patamar. O timeout da estufa só poderá atuar após
-integrar o protocolo RS485. Os dois valores são provisórios para bancada.
+O [contrato RS485 da estufa](PROTOCOLO_ESTUFA_RS485.md) define os
+endereços que o retrofit precisa implementar. O F767 alterna as
+transações da estufa com as dos NOVUS no barramento compartilhado.
+Falha 23 indica problema de comunicação, estabilização ou confirmação
+da estufa. O build padrão mantém as saídas bloqueadas.
+
+Os tempos são independentes no header. O limite inicial de aquecimento
+por corrente no TSP é 60 s, com corte antecipado por proteção.
+W40069 não comanda essa duração no MVP. A espera da estufa é de até
+10 min por patamar. Os dois valores são provisórios para bancada.
+
 
 ## Historico na Delta
 
