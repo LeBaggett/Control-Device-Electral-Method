@@ -264,11 +264,24 @@ static bool current_from_uv(uint32_t measured_uv,uint32_t scale,uint32_t zero,ui
  return true;
 }
 
+static uint32_t current_scale(void)
+{
+#if defined(THERMA_BENCH_IO)
+ if(!BENCH_CURRENT_UV_PER_A)return BENCH_CURRENT_NOMINAL_UV_PER_A;
+#endif
+ return BENCH_CURRENT_UV_PER_A;
+}
+
+static uint32_t current_zero(void)
+{
+ return BENCH_CURRENT_UV_PER_A?BENCH_CURRENT_ZERO_UV:0U;
+}
+
 static bool current_from_block(uint32_t *ua)
 {
  if(!g_adc_debug.valid || shared_current.maximum>=4095U)return false;
  return current_from_uv((uint32_t)(shared_current.volts*1000000.0f+0.5f),
-                        BENCH_CURRENT_UV_PER_A,BENCH_CURRENT_ZERO_UV,ua);
+                        current_scale(),current_zero(),ua);
 }
 #endif
 
@@ -308,10 +321,11 @@ int adc_current_json(char *out,size_t capacity){
  int n=snprintf(out,capacity,
   "{\"enabled\":true,\"samples_valid\":%s,\"sample_hz\":%u,"
   "\"phase\":null,\"pin\":\"PA3\",\"raw\":%lu,\"mv\":%lu,\"ua\":%s,"
-  "\"scale_uv_per_a\":%lu,\"zero_uv\":%lu,\"saturated\":%s}",
+  "\"scale_uv_per_a\":%lu,\"zero_uv\":%lu,\"estimated\":%s,\"saturated\":%s}",
   g_adc_debug.valid?"true":"false",BENCH_ADC_SAMPLE_HZ,
   (unsigned long)shared_current.mean,(unsigned long)shared_current.millivolts,ua,
-  (unsigned long)BENCH_CURRENT_UV_PER_A,(unsigned long)BENCH_CURRENT_ZERO_UV,
+  (unsigned long)current_scale(),(unsigned long)current_zero(),
+  !BENCH_CURRENT_UV_PER_A && current_scale()?"true":"false",
   shared_current.maximum==4095U?"true":"false");
 #else
  int n=snprintf(out,capacity,"{\"enabled\":false}");

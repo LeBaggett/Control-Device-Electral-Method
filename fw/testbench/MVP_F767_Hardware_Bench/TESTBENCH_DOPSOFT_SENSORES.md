@@ -22,13 +22,17 @@ Os estados são 0 repouso, 1 estabilizando, 2 estável, 3 falha e 4
 coleta confirmada.
 
 Em W40108, bit 0 valida a tensão do MAX471, bit 1 valida corrente
-calculada e bit 2 valida a resposta da estufa. Exiba indisponível
-quando o bit correspondente estiver desligado. Para ver mA com
-três casas, use W40112 como inteiro positivo de 32 bits e escala
-de 0,001 mA. A corrente só fica válida após preencher
-`BENCH_CURRENT_UV_PER_A` e `BENCH_CURRENT_ZERO_UV`. O valor
-zero no campo de escala mantém visível somente a tensão bruta.
-Um MAX471 é compartilhado entre medição e aquecimento.
+calculada, bit 2 valida a resposta da estufa e bit 3 sinaliza
+corrente estimada por escala nominal. Exiba indisponível quando o bit
+de validade correspondente estiver desligado. Para exibir **A**, use
+W40112 como uint32, palavra baixa primeiro, com escala de 0,000001 A
+por unidade. O MAX471 é compartilhado entre medição e aquecimento.
+
+A escala nominal é 1 V/A em PA3, com zero nominal de 0 V.
+Depois de calibrar, defina `BENCH_CURRENT_UV_PER_A` e
+`BENCH_CURRENT_ZERO_UV` no `Application/bench_config.h`.
+Quando a sensibilidade medida for diferente de zero, o firmware usa
+os dois valores calibrados. O firmware de produção exige calibração.
 
 ## Lista de corrente da fonte 1
 
@@ -46,6 +50,6 @@ Esses endereços novos são exclusivos do testbench. No build
 ## Diagnóstico web
 
 Na página inicial do testbench, o painel de fontes mostra a tensão do
-MAX471 e a corrente quando calibrada. A seção RS485 mostra o PV, o
+MAX471 e a corrente em amperes, marcada como estimada quando usa a escala nominal. A seção RS485 mostra o PV, o
 alvo e o estado da estufa. Para debug em JSON, consulte `/api/current`
 e o objeto `oven` em `/api/n1040`.

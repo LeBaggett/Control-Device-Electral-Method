@@ -145,8 +145,8 @@ function displayPower(session,dac,current){
  else if(!Number.isFinite(current.ua)){
   el('currentinfo').textContent='Corrente indisponível até calibrar sensibilidade e zero do MAX471.';
  }else{
-  el('currentvalue').textContent=currentFormat.format(current.ua/1000)+' mA';
-  el('currentinfo').textContent=current.phase==null?'Leitura do caminho comum, sem fase física associada.':'Leitura do caminho comum.';
+  el('currentvalue').textContent=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:6}).format(current.ua/1000000)+' A';
+  el('currentinfo').textContent=current.estimated?'Estimativa pela escala nominal do MAX471.':'Corrente calibrada. '+(current.phase==null?'Leitura do caminho comum, sem fase física associada.':'Leitura do caminho comum.');
  }
  el('powerraw').textContent=JSON.stringify({session,dac,current},null,2);
 }

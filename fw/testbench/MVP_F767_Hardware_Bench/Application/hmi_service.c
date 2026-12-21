@@ -60,6 +60,7 @@ void hmi_register_snapshot(uint16_t r[HMI_REGISTER_COUNT],uint32_t now){
   r[HMI_REG_BENCH_CURRENT_UA_LO]=(uint16_t)ua;
   r[HMI_REG_BENCH_CURRENT_UA_HI]=(uint16_t)(ua>>16);
   flags|=2U;
+  if(!BENCH_CURRENT_UV_PER_A)flags|=8U;
  }
  if(oven_bench_read(&oven_pv,&oven_state,&oven_target)){
   r[HMI_REG_BENCH_OVEN_PV]=(uint16_t)oven_pv;
