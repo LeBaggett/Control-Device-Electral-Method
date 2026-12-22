@@ -1,5 +1,7 @@
 # THERMA-2 para STM32F767ZIT6U
 
+- [Diagramas das máquinas de estado](DIAGRAMAS_FSM.md)
+
 - [Pinagem da shield F767](PINOUT_SHIELD_F767_MVP.xlsx)
 - [Mapa Modbus atualizado para a Delta](MAPA_DOPSOFT_F767_MVP_W40221.xlsx)
 - [Contrato de arquivamento e consulta](ARQUIVAMENTO_DELTA.md)
