@@ -24,6 +24,15 @@
   <div class="card"><small>MAX471 · corrente medida</small><div class="value" id="currentvalue">—</div><small id="currentmv">PA3 · — mV</small><p id="currentinfo">Aguardando aquisição do PA3.</p></div>
  </div>
  <p id="poweroutputs" class="voltage-note">—</p>
+ <details><summary>Calibração do comando da fonte 2</summary>
+  <p class="voltage-note">Offset somado à corrente solicitada antes de calcular o DAC. Use uma referência externa. O ajuste é temporário e não altera a leitura do MAX471.</p>
+  <form id="source2trimform">
+   <label for="source2trim">Offset de comando (mA)</label>
+   <input id="source2trim" type="number" step="0.001" value="0" required disabled>
+   <button id="source2trimsave" type="submit" disabled>Aplicar offset</button>
+  </form>
+  <p id="source2trimstatus" class="voltage-note" role="status">Aguardando configuração.</p>
+ </details>
  <a id="sessioncsv" href="/api/session.csv" download="sessao-bancada.csv" hidden>Baixar amostras da sessão</a>
  <details><summary>Diagnóstico das fontes e da sessão</summary><pre id="powerraw">—</pre></details>
 </section>
@@ -166,5 +175,36 @@ async function pollPower(){
  }finally{setTimeout(pollPower,1000);}
 }
 pollPower();
+</script>
+<script>
+let trimLoaded=false;
+const trimInput=document.getElementById('source2trim');
+const trimSave=document.getElementById('source2trimsave');
+const trimStatus=document.getElementById('source2trimstatus');
+async function loadTrim(){
+ try{
+  const r=await fetch('/api/source2',{cache:'no-store'});if(!r.ok)throw Error();
+  const d=await r.json();if(!Number.isInteger(d.offset_ua)||!Number.isInteger(d.max_offset_ua))throw Error();
+  const limit=d.max_offset_ua/1000;
+  trimInput.min=String(-limit);trimInput.max=String(limit);trimInput.value=String(d.offset_ua/1000);
+  trimInput.disabled=false;trimSave.disabled=false;trimLoaded=true;
+  trimStatus.textContent='Offset atual: '+(d.offset_ua/1000).toLocaleString('pt-BR')+' mA · somente nesta inicialização.';
+ }catch(e){trimStatus.textContent='Sem comunicação com o firmware atualizado.';if(!trimLoaded)setTimeout(loadTrim,3000);}
+}
+document.getElementById('source2trimform').addEventListener('submit',async e=>{
+ e.preventDefault();const raw=trimInput.valueAsNumber;
+ const ua=Math.round(raw*1000);
+ if(!trimLoaded||!Number.isFinite(raw)||!Number.isSafeInteger(ua)||raw<Number(trimInput.min)||raw>Number(trimInput.max)){
+  trimStatus.textContent='Offset fora da faixa.';return;
+ }
+ trimSave.disabled=true;
+ try{
+  const r=await fetch('/api/source2/calibration',{method:'POST',headers:{'Content-Type':'text/plain','X-CAIS-Calibration':'1'},body:String(ua)});
+  if(!r.ok)throw Error();const d=await r.json();if(d.offset_ua!==ua)throw Error();
+  trimStatus.textContent='Offset aplicado: '+(ua/1000).toLocaleString('pt-BR')+' mA · somente nesta inicialização.';
+ }catch(e){trimStatus.textContent='Não foi possível aplicar. Confira a conexão e se a fonte está desligada.';}
+ finally{trimSave.disabled=false;}
+});
+loadTrim();
 </script>
 </html>

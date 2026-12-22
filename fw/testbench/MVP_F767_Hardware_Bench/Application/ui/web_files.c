@@ -103,7 +103,10 @@ int fs_open_custom(struct fs_file *file,const char *name) {
   if(strcmp(name,path)!=0 || !report_response(file,true))return 0;
  }
 #else
- if(strcmp(name,"/index.html")==0 || strcmp(name,"/")==0) {
+ if(strcmp(name,"/api/source2/calibration-error")==0) {
+  static const char error[]="HTTP/1.0 400 Bad Request\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{\"error\":\"invalid_or_busy\"}";
+  file->data=error;file->len=(int)sizeof(error)-1;
+ } else if(strcmp(name,"/index.html")==0 || strcmp(name,"/")==0) {
   g_bench_debug.http_requests++;
   file->data=(const char *)bench_index_http;file->len=sizeof(bench_index_http);
  } else if(strcmp(name,"/analyzer")==0) {
